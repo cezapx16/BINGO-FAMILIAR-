@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo Party</title>
+<style>
+  :root{--p1:#2e0a5e;--p2:#5b21b6;--p3:#8b5cf6;--p4:#c4b5fd;--gold:#fbbf24;--white:#fff}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--white);min-height:100vh;
+    background:radial-gradient(circle at 20% 10%,var(--p2),var(--p1) 60%) fixed;overflow-x:hidden}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 6vw;position:relative;z-index:2;gap:10px}
+  .logo{font-weight:800;font-size:1.4rem;letter-spacing:1px;cursor:pointer}
+  .logo span{color:var(--gold)}
+  nav{display:flex;gap:10px}
+  .btn{border:2px solid var(--gold);background:transparent;color:var(--white);padding:10px 22px;border-radius:999px;
+    font-size:1rem;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
+  .btn:hover{transform:translateY(-2px)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .btn.primary{background:var(--gold);color:var(--p1)}
+  .btn.primary:hover{box-shadow:0 6px 20px rgba(251,191,36,.5)}
+  .btn.ghost:hover{background:rgba(251,191,36,.15)}
+  .btn.on{background:var(--p3);border-color:var(--p3)}
+  input,select{font-family:inherit}
+  /* landing */
+  main{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:30px 6vw 40px;position:relative;z-index:2}
+  h1{font-size:clamp(2.2rem,6vw,4.2rem);line-height:1.05;margin-bottom:18px}
+  h1 em{font-style:normal;color:var(--gold)}
+  p.lead{color:var(--p4);font-size:1.15rem;max-width:34ch;margin-bottom:26px}
+  .cta{display:flex;gap:14px;flex-wrap:wrap}
+  .card{background:var(--white);color:var(--p1);border-radius:22px;padding:18px;max-width:340px;margin:auto;
+    box-shadow:0 20px 50px rgba(0,0,0,.4);transform:rotate(3deg)}
+  .card h3{text-align:center;background:var(--p2);color:var(--white);border-radius:12px;padding:8px;letter-spacing:10px;margin-bottom:10px}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .cell{aspect-ratio:1;display:grid;place-items:center;background:#ede9fe;border-radius:10px;font-weight:800;font-size:1.1rem;cursor:pointer;user-select:none;transition:.15s}
+  .cell.on{background:var(--gold);color:var(--p1);transform:scale(.92)}
+  .cell.free{background:var(--p3);color:#fff;font-size:.7rem}
+  .hint{text-align:center;font-size:.8rem;margin-top:8px;color:var(--p2)}
+  .ball{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--p1);
+    background:radial-gradient(circle at 30% 30%,#fff,var(--gold) 55%,#d97706);box-shadow:0 8px 20px rgba(0,0,0,.35);animation:float 6s ease-in-out infinite;z-index:1}
+  @keyframes float{50%{transform:translateY(-22px)}}
+  .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;padding:10px 6vw 40px;position:relative;z-index:2;max-width:1000px;margin:0 auto}
+  .panelbox{background:rgba(255,255,255,.1);border:1px solid rgba(196,181,253,.3);border-radius:20px;padding:22px;backdrop-filter:blur(4px)}
+  .panelbox h2{font-size:1.4rem;margin-bottom:8px}
+  .panelbox p{color:var(--p4);margin-bottom:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1 1 140px}
+  .row .btn{flex:0 0 auto}
+  .fld{background:var(--white);color:var(--p1);border:2px solid transparent;border-radius:12px;padding:12px;font-size:1rem;min-width:0}
+  .fld:focus{outline:none;border-color:var(--gold)}
+  .steps{padding:20px 6vw 50px;position:relative;z-index:2}
+  .steps h2{text-align:center;margin-bottom:24px;font-size:1.8rem}
+  .steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  .step{background:rgba(255,255,255,.08);border:1px solid rgba(196,181,253,.3);border-radius:18px;padding:20px}
+  .step b{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--gold);color:var(--p1);margin-bottom:10px}
+  footer{text-align:center;padding:20px;color:var(--p4);font-size:.9rem}
+  .msg{margin-top:10px;font-weight:600;min-height:1.2em;font-size:.95rem}
+  .msg.err{color:#fca5a5}.msg.ok{color:#86efac}
+  /* vistas de juego */
+  .view{max-width:960px;margin:0 auto;padding:0 4vw 40px;position:relative;z-index:2;display:flex;flex-direction:column;gap:14px}
+  .view .panelbox h2{font-size:1.3rem}
+  .linkrow{display:flex;gap:10px}
+  .linkrow input{flex:1;min-width:0;background:rgba(0,0,0,.3);color:#fff;border:0;border-radius:10px;padding:11px;font-family:Consolas,monospace;font-size:.9rem}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+  .controls .btn.big{font-size:1.15rem;padding:13px 28px;background:#ff5c7a;border-color:#ff5c7a;color:#fff}
+  .stage{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+  .bigball{width:min(50vw,200px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:var(--p1);
+    background:radial-gradient(circle at 30% 30%,#fff,var(--gold) 55%,#d97706);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+  .bigball .l{font-size:clamp(1.1rem,4.5vw,1.7rem);font-weight:800;line-height:1}
+  .bigball .n{font-size:clamp(2.8rem,14vw,5rem);font-weight:900;line-height:1}
+  .bigball.pop{animation:pop .5s}
+  @keyframes pop{0%{transform:scale(.3) rotate(-90deg)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+  .win{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:var(--p1);border-radius:16px;padding:14px;font-weight:800;font-size:1.15rem;text-align:center}
+  .board{padding:10px}
+  .brow{display:grid;grid-template-columns:20px repeat(15,1fr);gap:3px;margin-bottom:3px;align-items:center}
+  .brow b{color:var(--gold);text-align:center;font-size:.95rem}
+  .brow span{aspect-ratio:1;display:grid;place-items:center;background:rgba(255,255,255,.1);border-radius:5px;font-size:clamp(.5rem,2.3vw,.9rem);font-weight:700;color:var(--p4)}
+  .brow span.d{background:var(--gold);color:var(--p1)}
+  .brow span.last{background:#fff;color:var(--p1);box-shadow:0 0 0 2px #ff5c7a;transform:scale(1.2);z-index:1}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .chips span{background:rgba(255,255,255,.15);border-radius:999px;padding:4px 10px;font-size:.85rem;font-weight:700}
+  .chips span:first-child{background:var(--gold);color:var(--p1)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;justify-items:center}
+  .pc{background:var(--white);color:var(--p1);border-radius:20px;padding:12px;width:100%;max-width:380px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+  .pc h4{text-align:center;color:var(--p2);margin-bottom:6px;font-size:.9rem}
+  .pc.ganadora{box-shadow:0 0 0 4px var(--gold),0 12px 30px rgba(0,0,0,.35)}
+  .pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .pgrid .h{display:grid;place-items:center;background:var(--p2);color:#fff;border-radius:8px;font-weight:800;aspect-ratio:auto;padding:6px 0;font-size:clamp(.9rem,4vw,1.2rem)}
+  .pgrid button{aspect-ratio:1;border:2px solid transparent;border-radius:10px;background:#ede9fe;color:var(--p1);font:800 clamp(1rem,5.2vw,1.5rem) "Segoe UI",system-ui,sans-serif;
+    cursor:pointer;touch-action:manipulation;user-select:none;padding:0}
+  .pgrid button.salio{border-color:var(--gold)}
+  .pgrid button.m{background:var(--p3);color:#fff}
+  .pgrid button.m.salio{background:var(--gold);color:var(--p1);border-color:#d97706}
+  .pgrid button.free{background:var(--p2);color:#fff;font-size:clamp(.65rem,3vw,.85rem)}
+  .tip{font-size:.8rem;color:var(--p4);text-align:center}
+  /* modal registro */
+  .overlay{position:fixed;inset:0;background:rgba(15,2,40,.75);display:none;place-items:center;z-index:10;padding:16px}
+  .overlay.open{display:grid}
+  .modal{background:var(--white);color:var(--p1);border-radius:22px;padding:28px;width:100%;max-width:400px;position:relative;max-height:92vh;overflow:auto}
+  .modal h2{margin-bottom:12px}
+  .modal label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
+  .modal input{width:100%;padding:11px 12px;border:2px solid #ddd6fe;border-radius:10px;font-size:1rem}
+  .modal input:focus{outline:none;border-color:var(--p3)}
+  .modal .btn{width:100%;margin-top:16px}
+  .modal .msg.err{color:#dc2626}.modal .msg.ok{color:#059669}
+  .close{position:absolute;top:10px;right:14px;background:none;border:0;font-size:1.6rem;cursor:pointer;color:var(--p2)}
+  .warn{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px;font-size:.85rem;margin-top:10px}
+  @media(max-width:800px){main{grid-template-columns:1fr;text-align:center}p.lead{margin-inline:auto}.cta{justify-content:center}.card{transform:none}}
+  @media(max-width:600px){
+    header{padding:14px 4vw}
+    .logo{font-size:1.1rem}
+    nav .btn{padding:8px 14px;font-size:.9rem}
+    main{padding:16px 5vw 24px;gap:26px}
+    .cta .btn{flex:1 1 130px}
+    .ball{display:none}
+    .rooms{padding:6px 4vw 30px}
+    .steps{padding:10px 5vw 40px}
+    .linkrow{flex-direction:column}
+    .controls .btn{flex:1 1 130px;padding:10px}
+    .controls .btn.big{flex-basis:100%}
+    .controls select{flex:1 1 100%}
+  }
+</style>
+</head>
+<body>
+<div class="ball" style="width:70px;height:70px;top:14%;left:46%;font-size:1.4rem">B7</div>
+<div class="ball" style="width:50px;height:50px;top:60%;left:4%;font-size:1rem;animation-delay:-2s">N32</div>
+<div class="ball" style="width:60px;height:60px;top:80%;right:6%;font-size:1.2rem;animation-delay:-4s">O68</div>
+
+<header>
+  <div class="logo" id="logo">BINGO<span>★</span>PARTY</div>
+  <nav>
+    <button class="btn ghost" id="btnInicio">Inicio</button>
+    <button class="btn primary" id="btnRegistro">Registrarse</button>
+  </nav>
+</header>
+
+<!-- ============ INICIO ============ -->
+<div id="vLanding">
+  <main>
+    <section>
+      <h1>¡Gira el bombo y <em>gana</em> a lo grande!</h1>
+      <p class="lead">Crea tu sala, comparte el enlace y juega bingo en tiempo real desde tu celular.</p>
+      <div class="cta">
+        <button class="btn primary" id="btnCrearHero">Crear sala</button>
+        <button class="btn ghost" id="btnUnirteHero">Unirme a una sala</button>
+      </div>
+    </section>
+    <section>
+      <div class="card">
+        <h3>BINGO</h3>
+        <div class="grid" id="grid"></div>
+        <div class="hint">Toca los números para marcarlos</div>
+      </div>
+    </section>
+  </main>
+
+  <section class="rooms" id="salas">
+    <div class="panelbox">
+      <h2>Crear sala (anfitrión)</h2>
+      <p>Tú sacas las bolas y compartes el enlace con los jugadores.</p>
+      <div class="row">
+        <select class="fld" id="modoCrear">
+          <option value="horizontal">Gana: línea horizontal</option>
+          <option value="vertical">Gana: línea vertical</option>
+          <option value="diagonal">Gana: diagonal</option>
+          <option value="carton">Gana: cartón lleno</option>
+        </select>
+        <button class="btn primary" id="btnCrear">Crear sala</button>
+      </div>
+      <div class="row" id="volverBox" hidden style="margin-top:10px">
+        <button class="btn ghost" id="btnVolver" style="flex:1 1 100%"></button>
+      </div>
+      <div class="msg err" id="msgCrear"></div>
+    </div>
+    <div class="panelbox" id="boxUnir">
+      <h2>Unirme a una sala</h2>
+      <p>Escribe el código o abre el enlace que te compartieron.</p>
+      <form class="row" id="formEntrar">
+        <input class="fld" id="codigo" placeholder="CÓDIGO (EJ. K7M2PX)" maxlength="6" autocomplete="off" style="text-transform:uppercase">
+        <button class="btn primary" type="submit">Entrar</button>
+      </form>
+      <div class="msg err" id="msgEntrar"></div>
+    </div>
+  </section>
+
+  <section class="steps" id="como">
+    <h2>Cómo funciona</h2>
+    <div class="steps-grid">
+      <div class="step"><b>1</b><h3>Crea la sala</h3><p>Un clic y listo: eliges cómo se gana.</p></div>
+      <div class="step"><b>2</b><h3>Comparte la URL</h3><p>Cada sala tiene un enlace único.</p></div>
+      <div class="step"><b>3</b><h3>Recibe tu cartilla</h3><p>Ingresa tus datos y marca tus números.</p></div>
+      <div class="step"><b>4</b><h3>¡Juega y gana!</h3><p>Las bolas llegan en vivo y el sistema detecta al ganador.</p></div>
+    </div>
+  </section>
+  <footer>© 2026 Bingo Party · Juega con responsabilidad</footer>
+</div>
+
+<!-- ============ ANFITRIÓN ============ -->
+<div class="view" id="vHost" hidden>
+  <div class="panelbox">
+    <h2>Sala <span id="hCodigo"></span> — eres el anfitrión</h2>
+    <p style="margin-bottom:10px">Comparte este enlace con los jugadores:</p>
+    <div class="linkrow"><input id="hUrl" readonly><button class="btn primary" id="hCopiar">Copiar enlace</button></div>
+    <a id="hWa" class="btn ghost" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;text-decoration:none;font-size:.9rem;padding:8px 16px">Compartir por WhatsApp</a>
+    <div class="warn" id="hWarn" hidden>Este enlace usa <b>localhost</b> y solo funciona en este equipo. Abre la página con la URL pública que muestra la terminal para compartirla en otras redes.</div>
+  </div>
+  <div class="panelbox">
+    <div class="controls">
+      <button class="btn big" id="sacar">🎲 Sacar bola</button>
+      <button class="btn ghost" id="auto">▶ Automático</button>
+      <select class="fld" id="hModo">
+        <option value="horizontal">Gana: línea horizontal</option>
+        <option value="vertical">Gana: línea vertical</option>
+        <option value="diagonal">Gana: diagonal</option>
+        <option value="carton">Gana: cartón lleno</option>
+      </select>
+      <button class="btn ghost" id="nueva">Nueva ronda</button>
+    </div>
+    <div class="msg err" id="hMsg" style="text-align:center"></div>
+  </div>
+  <div class="panelbox stage">
+    <div class="bigball" id="hBola"></div>
+    <div id="hInfo"></div>
+    <div class="chips" id="hChips"></div>
+    <div class="win" id="hWin" hidden></div>
+  </div>
+  <div class="panelbox board" id="hTablero"></div>
+</div>
+
+<!-- ============ UNIRSE (datos del jugador) ============ -->
+<div class="view" id="vJoin" hidden>
+  <form class="panelbox" id="formJoin" novalidate style="max-width:440px;margin:0 auto;width:100%">
+    <h2>Unirte a la sala <span id="jCodigo"></span></h2>
+    <p>Déjanos tus datos para darte tu cartilla.</p>
+    <input class="fld" id="jNombre" placeholder="Nombre completo" autocomplete="name" style="width:100%;margin-bottom:10px">
+    <input class="fld" id="jTel" type="tel" inputmode="tel" placeholder="Número de contacto" autocomplete="tel" style="width:100%;margin-bottom:14px">
+    <button class="btn primary" type="submit" style="width:100%">Recibir mi cartilla</button>
+    <div class="msg err" id="jMsg"></div>
+  </form>
+</div>
+
+<!-- ============ JUGADOR ============ -->
+<div class="view" id="vPlay" hidden>
+  <div class="panelbox stage">
+    <h2>Sala <span id="pCodigo"></span> · <span id="pNombre"></span></h2>
+    <div class="bigball" id="pBola"></div>
+    <div id="pInfo"></div>
+    <div class="chips" id="pChips"></div>
+    <div class="win" id="pWin" hidden></div>
+  </div>
+  <div class="cards" id="pCards"></div>
+  <p class="tip">Toca un número para marcarlo. Los que ya salieron tienen borde dorado. El sistema detecta automáticamente al ganador.</p>
+</div>
+
+<!-- ============ REGISTRO ============ -->
+<div class="overlay" id="overlay">
+  <form class="modal" id="form" novalidate>
+    <button type="button" class="close" id="cerrar" aria-label="Cerrar">&times;</button>
+    <h2>Crear cuenta</h2>
+    <label for="nombre">Nombre completo</label>
+    <input id="nombre" autocomplete="name">
+    <label for="telefono">Número de contacto</label>
+    <input id="telefono" type="tel" inputmode="tel" autocomplete="tel">
+    <button class="btn primary" type="submit">Registrarme</button>
+    <div class="msg" id="msg"></div>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+async function call(url, body) {
+  let r;
+  try { r = await fetch(url, body ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) } : undefined); }
+  catch { throw new Error('Sin conexión con el servidor.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || 'Error de conexión.'); e.status = r.status; throw e; }
+  return d;
+}
+const LET = 'BINGO';
+const letra = n => LET[Math.floor((n - 1) / 15)];
+const modoTxt = m => ({ horizontal: 'línea horizontal', vertical: 'línea vertical', diagonal: 'diagonal', carton: 'cartón lleno' }[m] || 'una línea, columna o diagonal');
+
+// ---------- Vistas ----------
+let timers = [];
+const stopTimers = () => { timers.forEach(clearInterval); timers = []; autoOn = false; };
+function show(v) {
+  stopTimers();
+  ['Landing', 'Host', 'Join', 'Play'].forEach(x => $('v' + x).hidden = x !== v);
+  window.scrollTo(0, 0);
+  if (v === 'Landing') { history.replaceState(null, '', '/'); initVolver(); }
+}
+$('logo').onclick = $('btnInicio').onclick = () => show('Landing');
+$('btnCrearHero').onclick = () => { $('salas').scrollIntoView({behavior: 'smooth'}); };
+$('btnUnirteHero').onclick = () => { $('boxUnir').scrollIntoView({behavior: 'smooth'}); $('codigo').focus({preventScroll: true}); };
+
+// ---------- Cartilla decorativa ----------
+(function () {
+  const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+  const cols = ranges.map(([a, b]) => { const n = []; while (n.length < 5) { const v = a + Math.floor(Math.random() * (b - a + 1)); if (!n.includes(v)) n.push(v); } return n; });
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    const d = document.createElement('div');
+    if (r === 2 && c === 2) { d.className = 'cell free on'; d.textContent = 'LIBRE'; }
+    else { d.className = 'cell'; d.textContent = cols[c][r]; d.onclick = () => d.classList.toggle('on'); }
+    $('grid').appendChild(d);
+  }
+})();
+
+// ---------- Tablero 1-75 (anfitrión) ----------
+const tab = $('hTablero');
+for (let r = 0; r < 5; r++) {
+  const row = document.createElement('div'); row.className = 'brow';
+  row.innerHTML = `<b>${LET[r]}</b>` + Array.from({length: 15}, (_, i) => `<span data-n="${r*15+i+1}">${r*15+i+1}</span>`).join('');
+  tab.appendChild(row);
+}
+function pintarBola(el, g, prev) {
+  const s = g.sorteados, last = s[s.length - 1];
+  el.innerHTML = last ? `<div><div class="l">${letra(last)}</div><div class="n">${last}</div></div>` : '<div><div class="n">?</div></div>';
+  if (last && last !== prev) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+}
+const chipsHtml = s => s.slice().reverse().slice(0, 10).map(n => `<span>${letra(n)}${n}</span>`).join('');
+const ganadoresTxt = g => g.ganadores.map(w => esc(w.nombre)).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+
+// ---------- Anfitrión ----------
+let H = null, autoOn = false;
+async function baseUrl() { const c = await call('/api/config').catch(() => ({})); return c.publicUrl || location.origin; }
+async function abrirHost(id, token) {
+  H = { id, token, last: 0 };
+  store.set('bingo:host', { id, token });
+  const base = await baseUrl(), url = `${base}/p/${id}`;
+  $('hCodigo').textContent = id; $('hUrl').value = url; $('hMsg').textContent = '';
+  $('hWa').href = 'https://wa.me/?text=' + encodeURIComponent(`¡Únete a mi bingo! ${url}`);
+  $('hWarn').hidden = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base);
+  show('Host'); history.replaceState(null, '', '/');
+  const g = await call('/api/games/' + id);
+  pintarHost(g);
+  timers.push(setInterval(() => call('/api/games/' + id).then(pintarHost).catch(() => {}), 2000));
+}
+function pintarHost(g) {
+  const s = g.sorteados, last = s[s.length - 1];
+  tab.querySelectorAll('span').forEach(el => { const n = +el.dataset.n; el.className = n === last ? 'last' : s.includes(n) ? 'd' : ''; });
+  pintarBola($('hBola'), g, H.last); H.last = last || 0;
+  $('hInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · ${g.jugadores} jugador(es) · Gana: ${modoTxt(g.modo)}`;
+  $('hChips').innerHTML = chipsHtml(s);
+  $('hModo').value = g.modo; $('hModo').disabled = s.length > 0;
+  const w = g.ganadores.length;
+  $('hWin').hidden = !w; if (w) $('hWin').textContent = '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
+  $('sacar').disabled = !!w || s.length >= 75;
+  if (w && autoOn) toggleAuto(false);
+}
+async function sacar() {
+  try { pintarHost(await call(`/api/games/${H.id}/draw`, { hostToken: H.token })); $('hMsg').textContent = ''; }
+  catch (e) { $('hMsg').textContent = e.message; if (autoOn) toggleAuto(false); }
+}
+let autoTimer = null;
+function toggleAuto(on) {
+  autoOn = on; clearInterval(autoTimer);
+  $('auto').classList.toggle('on', on); $('auto').textContent = on ? '⏸ Detener' : '▶ Automático';
+  if (on) { sacar(); autoTimer = setInterval(sacar, 5000); timers.push(autoTimer); }
+}
+$('sacar').onclick = sacar;
+$('auto').onclick = () => toggleAuto(!autoOn);
+$('hModo').onchange = async () => {
+  try { pintarHost(await call(`/api/games/${H.id}/mode`, { hostToken: H.token, modo: $('hModo').value })); $('hMsg').textContent = ''; }
+  catch (e) { $('hMsg').textContent = e.message; }
+};
+$('nueva').onclick = async () => {
+  if (!confirm('¿Iniciar una nueva ronda? Se borran las bolas y los jugadores recibirán cartillas nuevas.')) return;
+  toggleAuto(false);
+  try { pintarHost(await call(`/api/games/${H.id}/reset`, { hostToken: H.token, modo: $('hModo').value })); $('hMsg').textContent = ''; }
+  catch (e) { $('hMsg').textContent = e.message; }
+};
+$('hCopiar').onclick = async () => {
+  try { await navigator.clipboard.writeText($('hUrl').value); } catch { $('hUrl').select(); document.execCommand('copy'); }
+  $('hCopiar').textContent = '¡Copiado!'; setTimeout(() => $('hCopiar').textContent = 'Copiar enlace', 1500);
+};
+
+// Crear sala (sin pedir datos del anfitrión)
+$('btnCrear').onclick = async () => {
+  $('btnCrear').disabled = true; $('msgCrear').textContent = '';
+  try { const g = await call('/api/games', { modo: $('modoCrear').value }); await abrirHost(g.id, g.hostToken); }
+  catch (e) { $('msgCrear').textContent = e.message; }
+  $('btnCrear').disabled = false;
+};
+async function initVolver() {
+  const h = store.get('bingo:host'); $('volverBox').hidden = true;
+  if (!h) return;
+  try { await call('/api/games/' + h.id); $('btnVolver').textContent = `Volver a mi sala ${h.id}`; $('btnVolver').onclick = () => abrirHost(h.id, h.token); $('volverBox').hidden = false; }
+  catch (e) { if (e.status === 404) store.del('bingo:host'); }
+}
+
+// ---------- Jugador ----------
+$('formEntrar').onsubmit = e => {
+  e.preventDefault();
+  const c = $('codigo').value.trim().toUpperCase();
+  if (!c) return ($('msgEntrar').textContent = 'Escribe el código de la sala.');
+  entrar(c, $('msgEntrar'));
+};
+async function entrar(codigo, msgEl) {
+  try {
+    await call('/api/games/' + encodeURIComponent(codigo));
+    history.replaceState(null, '', '/p/' + codigo);
+    const p = store.get('bingo:p:' + codigo);
+    if (p && p.token) return jugar(codigo, p.token);
+    $('jCodigo').textContent = codigo; $('jMsg').textContent = '';
+    show('Join'); history.replaceState(null, '', '/p/' + codigo);
+    $('jNombre').focus();
+  } catch (e) { (msgEl || $('msgEntrar')).textContent = e.message; if (!msgEl) show('Landing'); }
+}
+$('formJoin').onsubmit = async e => {
+  e.preventDefault();
+  const codigo = $('jCodigo').textContent;
+  try {
+    const r = await call(`/api/games/${codigo}/join`, { nombre: $('jNombre').value, telefono: $('jTel').value });
+    store.set('bingo:p:' + codigo, { token: r.token });
+    jugar(codigo, r.token);
+  } catch (err) { $('jMsg').textContent = err.message; }
+};
+
+let P = null;
+async function jugar(codigo, token) {
+  P = { codigo, token, ronda: 0, last: 0, cardsKey: '' };
+  show('Play'); history.replaceState(null, '', '/p/' + codigo);
+  $('pCodigo').textContent = codigo;
+  const refrescar = async () => {
+    try { pintarJugador(await call(`/api/games/${codigo}/player/${token}`)); }
+    catch (e) { if (e.status === 404) { store.del('bingo:p:' + codigo); show('Landing'); $('msgEntrar').textContent = 'Tu sesión en la sala ya no existe.'; } }
+  };
+  await refrescar();
+  timers.push(setInterval(refrescar, 2000));
+}
+const marksKey = () => `bingo:m:${P.codigo}:${P.ronda}:${P.token}`;
+function pintarJugador(d) {
+  const g = d.partida, s = g.sorteados, last = s[s.length - 1];
+  $('pNombre').textContent = d.jugador.nombre;
+  pintarBola($('pBola'), g, P.last); P.last = last || 0;
+  $('pInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · Gana: ${modoTxt(g.modo)}`;
+  $('pChips').innerHTML = chipsHtml(s);
+  const yo = g.ganadores.filter(w => w.nombre === d.jugador.nombre);
+  $('pWin').hidden = !g.ganadores.length;
+  if (g.ganadores.length) $('pWin').textContent = yo.length ? '🏆 ¡BINGO! ¡GANASTE!' : '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
+  if (g.ronda !== P.ronda) { P.ronda = g.ronda; P.cardsKey = ''; }
+  // Redibujar cartillas solo si cambió la ronda o las cartillas (para no perder el foco)
+  const key = g.ronda + JSON.stringify(d.jugador.cartillas);
+  if (key !== P.cardsKey) { P.cardsKey = key; P.cards = d.jugador.cartillas; dibujarCartillas(); }
+  P.drawn = s; marcarSalidos(); marcarGanadoras(g, d.jugador.nombre);
+}
+function dibujarCartillas() {
+  const marks = new Set(store.get(marksKey()) || []);
+  $('pCards').innerHTML = P.cards.map((card, i) => {
+    let h = `<div class="pc" data-i="${i + 1}"><h4>Cartilla ${i + 1}</h4><div class="pgrid">` + [...LET].map(l => `<div class="h">${l}</div>`).join('');
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+      const v = card[c][r], k = `${i}-${r}-${c}`;
+      h += v === 0 ? `<button class="free m" disabled>LIBRE</button>`
+                   : `<button data-n="${v}" data-k="${k}" class="${marks.has(k) ? 'm' : ''}">${v}</button>`;
+    }
+    return h + '</div></div>';
+  }).join('');
+}
+$('pCards').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  b.classList.toggle('m');
+  const marks = new Set(store.get(marksKey()) || []);
+  marks.has(b.dataset.k) ? marks.delete(b.dataset.k) : marks.add(b.dataset.k);
+  store.set(marksKey(), [...marks]);
+});
+function marcarSalidos() { $('pCards').querySelectorAll('button[data-n]').forEach(b => b.classList.toggle('salio', P.drawn.includes(+b.dataset.n))); }
+function marcarGanadoras(g, nombre) {
+  const mias = g.ganadores.filter(w => w.nombre === nombre).map(w => w.cartilla);
+  $('pCards').querySelectorAll('.pc').forEach(el => el.classList.toggle('ganadora', mias.includes(+el.dataset.i)));
+}
+
+// ---------- Registro ----------
+const overlay = $('overlay'), msg = $('msg');
+$('btnRegistro').onclick = () => { overlay.classList.add('open'); msg.textContent = ''; $('nombre').focus(); };
+const cerrar = () => overlay.classList.remove('open');
+$('cerrar').onclick = cerrar;
+overlay.onclick = e => { if (e.target === overlay) cerrar(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const nombre = $('nombre').value.trim(), telefono = $('telefono').value.trim();
+  const fail = t => { msg.className = 'msg err'; msg.textContent = t; };
+  if (!nombre) return fail('Escribe tu nombre.');
+  if (!/^\+?[\d\s-]{7,15}$/.test(telefono)) return fail('Número de contacto no válido.');
+  const users = store.get('bingoUsers') || [];
+  if (users.some(u => u.telefono === telefono)) return fail('Ese número ya está registrado.');
+  users.push({nombre, telefono}); store.set('bingoUsers', users);
+  msg.className = 'msg ok'; msg.textContent = `¡Bienvenido, ${nombre}! Registro exitoso.`;
+  $('form').reset(); setTimeout(cerrar, 1800);
+};
+
+// ---------- Arranque: enlaces /p/CODIGO o ?sala=CODIGO ----------
+(function () {
+  const m = location.pathname.match(/^\/p\/([A-Za-z0-9]{6})\/?$/);
+  const q = new URLSearchParams(location.search).get('sala');
+  const c = (m && m[1]) || (q && q.trim());
+  if (c) entrar(c.toUpperCase()); else initVolver();
+})();
+</script>
+</body>
+</html>
