@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GameStatus {
+  WAITING
+  IN_PROGRESS
+  FINISHED
+}
+
+model Game {
+  id        String     @id @default(cuid())
+  code      String     @unique
+  status    GameStatus @default(WAITING)
+  createdAt DateTime   @default(now())
+  draws     Draw[]
+}
+
+model Draw {
+  id        String   @id @default(cuid())
+  number    Int
+  createdAt DateTime @default(now())
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  gameId    String
+
+  @@unique([gameId, number])
+}
