@@ -94,6 +94,15 @@
   .pgrid button.m.salio{background:var(--gold);color:var(--p1);border-color:#d97706}
   .pgrid button.free{background:var(--p2);color:#fff;font-size:clamp(.65rem,3vw,.85rem)}
   .tip{font-size:.8rem;color:var(--p4);text-align:center}
+  .hpremio{text-align:center;font-size:1.3rem;font-weight:800;color:var(--gold);margin-bottom:14px}
+  .hpremio small{display:block;font-size:.85rem;font-weight:600;color:var(--p4);margin-top:2px}
+  .premio{margin-top:8px;font-size:1.15rem;color:var(--gold)}
+  .ganaste{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--gold);min-height:90vh}
+  .ganaste .g1{font-size:clamp(5rem,28vw,10rem);animation:pop .8s}
+  .ganaste .g2{font-size:clamp(3.4rem,17vw,9rem);font-weight:900;line-height:1;letter-spacing:2px;text-shadow:0 6px 0 rgba(0,0,0,.35),0 0 40px rgba(251,191,36,.5)}
+  .ganaste .g3{font-size:clamp(1.8rem,8vw,3.4rem);font-weight:900}
+  .ganaste .g4{font-size:clamp(1.8rem,8vw,3.4rem);font-weight:800;margin-top:18px}
+  .ganaste .btn{background:var(--gold);color:var(--p1);margin-top:18px}
   .coinbadge{background:#fef3c7;color:#92400e;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.9rem;text-align:center;margin-bottom:6px}
   .coins{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:var(--p1);border-radius:999px;padding:8px 20px;font-weight:900;font-size:1.6rem;box-shadow:0 6px 18px rgba(251,191,36,.4)}
   .shopbar{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
@@ -180,9 +189,6 @@
         </select>
         <button class="btn primary" id="btnCrear">Crear sala</button>
       </div>
-      <div class="row" id="volverBox" hidden style="margin-top:10px">
-        <button class="btn ghost" id="btnVolver" style="flex:1 1 100%"></button>
-      </div>
       <div class="msg err" id="msgCrear"></div>
     </div>
     <div class="panelbox" id="boxUnir">
@@ -218,6 +224,7 @@
     <div class="warn" id="hWarn" hidden>Este enlace usa <b>localhost</b> y solo funciona en este equipo. Abre la página con la URL pública que muestra la terminal para compartirla en otras redes.</div>
   </div>
   <div class="panelbox">
+    <div class="hpremio" id="hPremio"></div>
     <div class="controls">
       <button class="btn big" id="sacar">🎲 Sacar bola</button>
       <button class="btn ghost" id="auto">▶ Automático</button>
@@ -274,6 +281,7 @@
   <div class="panelbox" id="pShop" hidden>
     <h2>Compra tus cartillas</h2>
     <div style="text-align:center;margin-bottom:8px"><span class="coins">🪙 <span id="sMonedas"></span></span></div>
+    <div id="sPremio" style="text-align:center;margin-bottom:8px"></div>
     <p class="tip" style="margin-bottom:10px">Pon el precio que pagas por cada cartilla y toca las que quieres comprar.</p>
     <div class="shopbar" style="margin-bottom:14px">
       <label for="sPrecio" style="font-weight:600">Precio por cartilla (monedas)</label>
@@ -301,6 +309,18 @@
   </div>
 </div>
 
+<!-- ============ PANTALLA DE VICTORIA ============ -->
+<div class="overlay" id="ovGanaste" style="background:radial-gradient(circle at 20% 10%,var(--p2),var(--p1) 60%);z-index:20">
+  <div class="ganaste">
+    <div class="g1" id="gIcono">🏆</div>
+    <div class="g2" id="gTitulo">¡GANASTE!</div>
+    <div class="g3" id="gPremio"></div>
+    <div class="g4" id="gSub">¡Felicitaciones!</div>
+    <button class="btn" id="gCerrar">Ir al inicio</button>
+    <div class="g3" id="gCuenta" style="font-size:1rem;font-weight:600;color:var(--p4)"></div>
+  </div>
+</div>
+
 <!-- ============ REGISTRO ============ -->
 <div class="overlay" id="overlay">
   <form class="modal" id="form" novalidate>
@@ -315,6 +335,7 @@
   </form>
 </div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -337,12 +358,24 @@ const modoTxt = m => ({ horizontal: 'línea horizontal', vertical: 'línea verti
 
 // ---------- Vistas ----------
 let timers = [];
-const stopTimers = () => { timers.forEach(clearInterval); timers = []; autoOn = false; };
+const stopTimers = () => { timers.forEach(clearInterval); timers = []; autoOn = false; desconectar(); };
+// Tiempo real (Socket.IO): el servidor avisa en cuanto cambia la sala. El sondeo cada 10 s queda de respaldo.
+const POLL_MS = 10000;
+let sock = null;
+function conectarSala(codigo, onCambio) {
+  desconectar();
+  if (typeof io === 'undefined') return;
+  sock = io();
+  sock.on('connect', () => sock.emit('sala', codigo)); // también al reconectar
+  sock.on('cambio', onCambio);
+}
+function desconectar() { if (sock) { sock.disconnect(); sock = null; } }
 function show(v) {
   stopTimers();
   ['Landing', 'Host', 'Join', 'Play', 'End'].forEach(x => $('v' + x).hidden = x !== v);
+  $('ovGanaste').classList.remove('open');
   window.scrollTo(0, 0);
-  if (v === 'Landing') { history.replaceState(null, '', '/'); initVolver(); }
+  if (v === 'Landing') history.replaceState(null, '', '/');
 }
 $('logo').onclick = $('btnInicio').onclick = $('btnEndInicio').onclick = () => show('Landing');
 $('btnCrearHero').onclick = () => { $('salas').scrollIntoView({behavior: 'smooth'}); };
@@ -380,25 +413,30 @@ let H = null, autoOn = false;
 async function baseUrl() { const c = await call('/api/config').catch(() => ({})); return c.publicUrl || location.origin; }
 async function abrirHost(id, token) {
   H = { id, token, last: 0 };
-  store.set('bingo:host', { id, token });
   const base = await baseUrl(), url = `${base}/p/${id}`;
   $('hCodigo').textContent = id; $('hUrl').value = url; $('hMsg').textContent = '';
   $('hWa').href = 'https://wa.me/?text=' + encodeURIComponent(`¡Únete a mi bingo! ${url}`);
   $('hWarn').hidden = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base);
   show('Host'); history.replaceState(null, '', '/');
   const g = await call('/api/games/' + id);
+  if (g.ganadores.length) H.celebrado = g.ronda; // ya había ganador: no volver a echarlo al inicio
   pintarHost(g);
-  timers.push(setInterval(() => call('/api/games/' + id).then(pintarHost).catch(() => {}), 2000));
+  conectarSala(id, g => { if (H && H.id === g.id) pintarHost(g); });
+  timers.push(setInterval(() => call('/api/games/' + id).then(pintarHost).catch(() => {}), POLL_MS));
 }
 function pintarHost(g) {
   const s = g.sorteados, last = s[s.length - 1];
   tab.querySelectorAll('span').forEach(el => { const n = +el.dataset.n; el.className = n === last ? 'last' : s.includes(n) ? 'd' : ''; });
   pintarBola($('hBola'), g, H.last); H.last = last || 0;
   $('hInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · ${g.jugadores} jugador(es) · ${g.cartillasVendidas} cartilla(s) vendidas · Gana: ${modoTxt(g.modo)}`;
+  $('hPremio').innerHTML = g.compraron
+    ? `🏆 Premio total: ${g.premio} 🪙<small>${g.compraron} de ${g.jugadores} jugador(es) ya compraron · ${g.cartillasVendidas} cartilla(s) vendidas</small>`
+    : `<small>Aún nadie ha comprado cartillas (${g.jugadores} jugador(es) en la sala)</small>`;
   $('hChips').innerHTML = chipsHtml(s);
   $('hModo').value = g.modo; $('hModo').disabled = s.length > 0;
   const w = g.ganadores.length;
   const fin = g.estado === 'finalizada';
+  if (w && H.celebrado !== g.ronda) { H.celebrado = g.ronda; celebrar(g, true, true); }
   $('hWin').hidden = !w && !fin;
   if (w) $('hWin').textContent = '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
   else if (fin) $('hWin').textContent = '🏁 Partida finalizada. El bingo ha terminado.';
@@ -434,7 +472,7 @@ $('finalizar').onclick = async () => {
   salirAuto();
   try {
     await call(`/api/games/${H.id}/finish`, { hostToken: H.token });
-    store.del('bingo:host'); H = null;
+    H = null;
     show('Landing');
   } catch (e) { $('hMsg').textContent = e.message; }
 };
@@ -460,12 +498,6 @@ $('btnCrear').onclick = async () => {
   catch (e) { $('msgCrear').textContent = e.message; }
   $('btnCrear').disabled = false;
 };
-async function initVolver() {
-  const h = store.get('bingo:host'); $('volverBox').hidden = true;
-  if (!h) return;
-  try { await call('/api/games/' + h.id); $('btnVolver').textContent = `Volver a mi sala ${h.id}`; $('btnVolver').onclick = () => abrirHost(h.id, h.token); $('volverBox').hidden = false; }
-  catch (e) { if (e.status === 404) store.del('bingo:host'); }
-}
 
 // ---------- Jugador ----------
 $('formEntrar').onsubmit = e => {
@@ -507,7 +539,8 @@ async function jugar(codigo, token) {
     catch (e) { if (e.status === 404) { store.del('bingo:p:' + codigo); show('Landing'); $('msgEntrar').textContent = 'Tu sesión en la sala ya no existe.'; } }
   };
   await refrescar();
-  timers.push(setInterval(refrescar, 2000));
+  conectarSala(codigo, () => refrescar());
+  timers.push(setInterval(refrescar, POLL_MS));
 }
 const marksKey = () => `bingo:m:${P.codigo}:${P.ronda}:${P.token}`;
 function pintarJugador(d) {
@@ -532,13 +565,37 @@ function pintarJugador(d) {
   $('pShop').hidden = comprado; $('pCards').hidden = !comprado; $('pTip').hidden = !comprado;
   const c = j.compra;
   $('pCompra').hidden = !comprado || !c;
-  if (comprado && c) $('pCompra').textContent = `Compraste ${c.cantidad} cartilla(s)` + (c.total ? ` por ${c.total} 🪙` : '') + ` · Te quedan ${j.monedas} 🪙`;
+  if (comprado && c) $('pCompra').innerHTML = `Compraste ${c.cantidad} cartilla(s)` + (c.total ? ` por ${c.total} 🪙` : '') + ` · Te quedan ${j.monedas} 🪙`
+    + premioHtml(g);
+  $('sPremio').innerHTML = premioHtml(g);
+  if (g.ganadores.length && P.celebrado !== g.ronda) { P.celebrado = g.ronda; celebrar(g, yo.length > 0); }
   if (!comprado) pintarTienda(j, s.length > 0);
   // Redibujar cartillas solo si cambió la ronda o las cartillas (para no perder el foco)
   const key = g.ronda + JSON.stringify(j.cartillas);
   if (key !== P.cardsKey) { P.cardsKey = key; P.cards = j.cartillas; dibujarCartillas(); }
   P.drawn = s; marcarSalidos(); marcarGanadoras(g, j.nombre);
 }
+// Al salir un ganador: pantalla de resultado y regreso automático a la página principal
+let volverTimer = null;
+function irInicio() { clearInterval(volverTimer); if (H) salirAuto(); show('Landing'); } // show() cierra la pantalla de resultado
+// Premio total visible para los jugadores (en la tienda y después de comprar) apenas 1 jugador haya comprado
+const premioHtml = g => g.compraron
+  ? `<div class="premio">🏆 Premio total: <b>${g.premio} 🪙</b></div>`
+    + `<div class="tip">${g.compraron} de ${g.jugadores} jugador(es) ya compraron · ${g.premioFinal ? '¡premio final!' : 'el premio puede subir'}</div>`
+  : '';
+function celebrar(g, gano, anfitrion) {
+  $('gIcono').textContent = gano || anfitrion ? '🏆' : '😔';
+  $('gTitulo').textContent = anfitrion ? '¡BINGO!' : gano ? '¡GANASTE!' : 'No ganaste';
+  $('gPremio').textContent = anfitrion ? (g.premio ? `Premio total: ${g.premio} 🪙` : '')
+    : gano && g.premioGanador ? `GANASTE ${g.premioGanador} MONEDAS 🪙` : '';
+  $('gSub').textContent = gano && !anfitrion ? '¡Felicitaciones!' : 'Ganó: ' + ganadoresTxt(g);
+  $('ovGanaste').classList.add('open');
+  if (gano) try { navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 600]); } catch {}
+  let n = 10;
+  const tic = () => { $('gCuenta').textContent = `Volviendo al inicio en ${n}s`; if (n-- <= 0) irInicio(); };
+  clearInterval(volverTimer); tic(); volverTimer = setInterval(tic, 1000);
+}
+$('gCerrar').onclick = irInicio;
 // ---------- Tienda de cartillas ----------
 function cartillaHtml(card, i) {
   let h = `<div class="pc" data-i="${i}"><h4>Cartilla ${i + 1}</h4><div class="pgrid">` + [...LET].map(l => `<div class="h">${l}</div>`).join('');
@@ -631,7 +688,7 @@ $('form').onsubmit = e => {
   const m = location.pathname.match(/^\/p\/([A-Za-z0-9]{6})\/?$/);
   const q = new URLSearchParams(location.search).get('sala');
   const c = (m && m[1]) || (q && q.trim());
-  if (c) entrar(c.toUpperCase()); else initVolver();
+  if (c) entrar(c.toUpperCase());
 })();
 </script>
 </body>

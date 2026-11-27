@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
@@ -46,7 +47,7 @@ const newCard = () => {
 };
 
 const MONEDAS = 20; // monedas de cada jugador por ronda
-const OFERTA = 6;   // cartillas que se muestran en la tienda
+const OFERTA = 10;  // cartillas que se muestran en la tienda
 const nuevaOferta = () => Array.from({ length: OFERTA }, newCard);
 
 const MODOS = ['horizontal', 'vertical', 'diagonal', 'carton'];
@@ -64,8 +65,21 @@ const gana = (card, drawn, modo) => {
     : (LINEAS[modo] || LINEAS.linea).some(line => line.every(([c, r]) => ok(c, r)));
 };
 
+// Premio = suma de lo pagado por todos. Es "final" cuando todos ya compraron o cuando empezó el sorteo (venta cerrada).
+// Si hay varios ganadores (jugadores distintos), el premio se reparte en partes iguales.
+const premioInfo = g => {
+  const premio = g.jugadores.reduce((s, j) => s + (j.compra ? j.compra.total : 0), 0);
+  const compraron = g.jugadores.filter(j => j.compra).length;
+  const nGanadores = new Set(g.ganadores.map(w => w.nombre)).size;
+  return {
+    premio, compraron,
+    premioFinal: g.sorteados.length > 0 || (g.jugadores.length > 0 && compraron === g.jugadores.length),
+    premioGanador: nGanadores ? Math.floor(premio / nGanadores) : 0
+  };
+};
+
 const publicInfo = g => ({
-  id: g.id, modo: g.modo, ronda: g.ronda, estado: g.estado,
+  id: g.id, modo: g.modo, ...premioInfo(g), ronda: g.ronda, estado: g.estado,
   sorteados: g.sorteados, jugadores: g.jugadores.length,
   ganadores: g.ganadores,
   cartillasVendidas: g.jugadores.reduce((s, j) => s + j.cartillas.length, 0)
@@ -123,13 +137,13 @@ async function api(req, res, url) {
     for (const j of g.jugadores)
       j.cartillas.forEach((c, i) => { if (gana(c, g.sorteados, g.modo)) g.ganadores.push({ nombre: j.nombre, cartilla: i + 1 }); });
     if (g.ganadores.length) g.estado = 'terminada';
-    save();
+    save(); notify(g);
     return json(res, 200, publicInfo(g));
   }
 
   if (req.method === 'POST' && parts[3] === 'finish') {
     if (!(await host())) return;
-    g.estado = 'finalizada'; save();
+    g.estado = 'finalizada'; save(); notify(g);
     return json(res, 200, publicInfo(g));
   }
 
@@ -138,7 +152,7 @@ async function api(req, res, url) {
     if (MODOS.includes(d.modo)) g.modo = d.modo;
     g.ronda++; g.sorteados = []; g.ganadores = []; g.estado = 'abierta';
     for (const j of g.jugadores) Object.assign(j, { cartillas: [], monedas: MONEDAS, compra: null, oferta: nuevaOferta() });
-    save();
+    save(); notify(g);
     return json(res, 200, publicInfo(g));
   }
 
@@ -147,7 +161,7 @@ async function api(req, res, url) {
     if (!MODOS.includes(d.modo)) return json(res, 400, { error: 'Modo no válido.' });
     if (g.estado === 'finalizada') return json(res, 409, { error: 'La partida ya finalizó. Inicia una nueva ronda.' });
     if (g.sorteados.length) return json(res, 409, { error: 'Cambia el modo antes de sacar bolas o inicia nueva ronda.' });
-    g.modo = d.modo; save();
+    g.modo = d.modo; save(); notify(g);
     return json(res, 200, publicInfo(g));
   }
 
@@ -159,7 +173,7 @@ async function api(req, res, url) {
     if (!/^\+?[\d\s-]{7,15}$/.test(telefono)) return json(res, 400, { error: 'Número de contacto no válido.' });
     const j = { token: crypto.randomBytes(12).toString('hex'), nombre, telefono,
       cartillas: [], monedas: MONEDAS, compra: null, oferta: nuevaOferta() };
-    g.jugadores.push(j); save();
+    g.jugadores.push(j); save(); notify(g);
     return json(res, 201, { token: j.token });
   }
 
@@ -185,7 +199,7 @@ async function api(req, res, url) {
     j.monedas -= total;
     j.compra = { cantidad: idx.length, precioUnitario: precio, total, fecha: Date.now(), estado: 'confirmada' };
     j.oferta = null;
-    save();
+    save(); notify(g);
     return json(res, 200, playerInfo(g, j));
   }
 
@@ -198,7 +212,7 @@ async function api(req, res, url) {
   json(res, 404, { error: 'Ruta no encontrada.' });
 }
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   if (url.startsWith('/api/')) return api(req, res, url).catch(() => json(res, 500, { error: 'Error del servidor.' }));
 
@@ -212,7 +226,22 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
     res.end(data);
   });
-}).listen(PORT, '0.0.0.0', () => {
+});
+
+// Tiempo real: cada sala es un "room" de Socket.IO. Al cambiar el estado se avisa a todos los conectados;
+// los datos personales (cartillas, monedas) cada cliente los pide por su ruta con token.
+const io = new Server(server);
+io.on('connection', socket => {
+  socket.on('sala', codigo => {
+    const g = games[String(codigo || '').toUpperCase()];
+    if (!g) return;
+    socket.join(g.id);
+    socket.emit('cambio', publicInfo(g));
+  });
+});
+function notify(g) { io.to(g.id).emit('cambio', publicInfo(g)); }
+
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Bingo listo en http://localhost:${PORT}`);
   startTunnel();
 });
