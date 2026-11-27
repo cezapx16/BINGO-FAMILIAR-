@@ -94,6 +94,17 @@
   .pgrid button.m.salio{background:var(--gold);color:var(--p1);border-color:#d97706}
   .pgrid button.free{background:var(--p2);color:#fff;font-size:clamp(.65rem,3vw,.85rem)}
   .tip{font-size:.8rem;color:var(--p4);text-align:center}
+  .coinbadge{background:#fef3c7;color:#92400e;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.9rem;text-align:center;margin-bottom:6px}
+  .coins{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:var(--p1);border-radius:999px;padding:8px 20px;font-weight:900;font-size:1.6rem;box-shadow:0 6px 18px rgba(251,191,36,.4)}
+  .shopbar{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+  .shopbar .fld{width:110px;text-align:center}
+  .shopbar .sum{font-weight:700}
+  .shopbar .sum.err{color:#fca5a5}
+  .pc.sel{box-shadow:0 0 0 4px var(--gold),0 12px 30px rgba(0,0,0,.35)}
+  .pc.sel h4::after{content:" ✓";color:#d97706}
+  .shop .pc{cursor:pointer}
+  .shop .pgrid div.c{display:grid;place-items:center;background:#ede9fe;border-radius:10px;aspect-ratio:1;font:800 clamp(1rem,5.2vw,1.5rem) "Segoe UI",system-ui,sans-serif}
+  .shop .pgrid div.c.free{background:var(--p2);color:#fff;font-size:clamp(.65rem,3vw,.85rem)}
   /* modal registro */
   .overlay{position:fixed;inset:0;background:rgba(15,2,40,.75);display:none;place-items:center;z-index:10;padding:16px}
   .overlay.open{display:grid}
@@ -235,15 +246,20 @@
 </div>
 
 <!-- ============ UNIRSE (datos del jugador) ============ -->
-<div class="view" id="vJoin" hidden>
-  <form class="panelbox" id="formJoin" novalidate style="max-width:440px;margin:0 auto;width:100%">
-    <h2>Unirte a la sala <span id="jCodigo"></span></h2>
-    <p>Déjanos tus datos para darte tu cartilla.</p>
-    <input class="fld" id="jNombre" placeholder="Nombre completo" autocomplete="name" style="width:100%;margin-bottom:10px">
-    <input class="fld" id="jTel" type="tel" inputmode="tel" placeholder="Número de contacto" autocomplete="tel" style="width:100%;margin-bottom:14px">
-    <button class="btn primary" type="submit" style="width:100%">Recibir mi cartilla</button>
-    <div class="msg err" id="jMsg"></div>
-  </form>
+<div id="vJoin" hidden>
+  <div class="overlay open">
+    <form class="modal" id="formJoin" novalidate>
+      <button type="button" class="close" id="jCerrar" aria-label="Cerrar">&times;</button>
+      <h2>Unirte a la sala <span id="jCodigo"></span></h2>
+      <div class="coinbadge">🪙 20 monedas para comprar tus cartillas</div>
+      <label for="jNombre">Nombre completo</label>
+      <input id="jNombre" autocomplete="name">
+      <label for="jTel">Número de contacto</label>
+      <input id="jTel" type="tel" inputmode="tel" autocomplete="tel">
+      <button class="btn primary" type="submit">Continuar a comprar cartillas</button>
+      <div class="msg err" id="jMsg"></div>
+    </form>
+  </div>
 </div>
 
 <!-- ============ JUGADOR ============ -->
@@ -255,8 +271,24 @@
     <div class="chips" id="pChips"></div>
     <div class="win" id="pWin" hidden></div>
   </div>
+  <div class="panelbox" id="pShop" hidden>
+    <h2>Compra tus cartillas</h2>
+    <div style="text-align:center;margin-bottom:8px"><span class="coins">🪙 <span id="sMonedas"></span></span></div>
+    <p class="tip" style="margin-bottom:10px">Pon el precio que pagas por cada cartilla y toca las que quieres comprar.</p>
+    <div class="shopbar" style="margin-bottom:14px">
+      <label for="sPrecio" style="font-weight:600">Precio por cartilla (monedas)</label>
+      <input class="fld" id="sPrecio" type="number" min="1" step="1" value="1" inputmode="numeric">
+    </div>
+    <div class="cards shop" id="sCards"></div>
+    <div class="shopbar" style="margin-top:14px">
+      <div class="sum" id="sResumen"></div>
+      <button class="btn primary" id="sComprar" disabled>Confirmar compra</button>
+      <div class="msg err" id="sMsg"></div>
+    </div>
+  </div>
+  <div class="panelbox" id="pCompra" hidden style="text-align:center"></div>
   <div class="cards" id="pCards"></div>
-  <p class="tip">Toca un número para marcarlo. Los que ya salieron tienen borde dorado. El sistema detecta automáticamente al ganador.</p>
+  <p class="tip" id="pTip">Toca un número para marcarlo. Los que ya salieron tienen borde dorado. El sistema detecta automáticamente al ganador.</p>
 </div>
 
 <!-- ============ PARTIDA FINALIZADA (jugador) ============ -->
@@ -362,7 +394,7 @@ function pintarHost(g) {
   const s = g.sorteados, last = s[s.length - 1];
   tab.querySelectorAll('span').forEach(el => { const n = +el.dataset.n; el.className = n === last ? 'last' : s.includes(n) ? 'd' : ''; });
   pintarBola($('hBola'), g, H.last); H.last = last || 0;
-  $('hInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · ${g.jugadores} jugador(es) · Gana: ${modoTxt(g.modo)}`;
+  $('hInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · ${g.jugadores} jugador(es) · ${g.cartillasVendidas} cartilla(s) vendidas · Gana: ${modoTxt(g.modo)}`;
   $('hChips').innerHTML = chipsHtml(s);
   $('hModo').value = g.modo; $('hModo').disabled = s.length > 0;
   const w = g.ganadores.length;
@@ -454,6 +486,7 @@ async function entrar(codigo, msgEl) {
     $('jNombre').focus();
   } catch (e) { (msgEl || $('msgEntrar')).textContent = e.message; if (!msgEl) show('Landing'); }
 }
+$('jCerrar').onclick = () => show('Landing');
 $('formJoin').onsubmit = async e => {
   e.preventDefault();
   const codigo = $('jCodigo').textContent;
@@ -466,7 +499,7 @@ $('formJoin').onsubmit = async e => {
 
 let P = null;
 async function jugar(codigo, token) {
-  P = { codigo, token, ronda: 0, last: 0, cardsKey: '' };
+  P = { codigo, token, ronda: 0, last: 0, cardsKey: '', shopKey: '', sel: new Set(), monedas: 0, cerrada: false };
   show('Play'); history.replaceState(null, '', '/p/' + codigo);
   $('pCodigo').textContent = codigo;
   const refrescar = async () => {
@@ -492,14 +525,62 @@ function pintarJugador(d) {
   const yo = g.ganadores.filter(w => w.nombre === d.jugador.nombre);
   const fin = g.estado === 'finalizada';
   $('pWin').hidden = !g.ganadores.length && !fin;
-  if (g.ganadores.length) $('pWin').textContent = yo.length ? '🏆 ¡BINGO! ¡GANASTE!' : '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
+  if (g.ganadores.length) $('pWin').textContent = yo.length ? '🏆 ¡BINGO! ¡GANASTE!' : '😔 No ganaste esta vez. Ganó: ' + ganadoresTxt(g);
   else if (fin) $('pWin').textContent = '🏁 Partida finalizada. El bingo ha terminado.';
-  if (g.ronda !== P.ronda) { P.ronda = g.ronda; P.cardsKey = ''; }
+  if (g.ronda !== P.ronda) { P.ronda = g.ronda; P.cardsKey = ''; P.shopKey = ''; }
+  const j = d.jugador, comprado = j.cartillas.length > 0;
+  $('pShop').hidden = comprado; $('pCards').hidden = !comprado; $('pTip').hidden = !comprado;
+  const c = j.compra;
+  $('pCompra').hidden = !comprado || !c;
+  if (comprado && c) $('pCompra').textContent = `Compraste ${c.cantidad} cartilla(s)` + (c.total ? ` por ${c.total} 🪙` : '') + ` · Te quedan ${j.monedas} 🪙`;
+  if (!comprado) pintarTienda(j, s.length > 0);
   // Redibujar cartillas solo si cambió la ronda o las cartillas (para no perder el foco)
-  const key = g.ronda + JSON.stringify(d.jugador.cartillas);
-  if (key !== P.cardsKey) { P.cardsKey = key; P.cards = d.jugador.cartillas; dibujarCartillas(); }
-  P.drawn = s; marcarSalidos(); marcarGanadoras(g, d.jugador.nombre);
+  const key = g.ronda + JSON.stringify(j.cartillas);
+  if (key !== P.cardsKey) { P.cardsKey = key; P.cards = j.cartillas; dibujarCartillas(); }
+  P.drawn = s; marcarSalidos(); marcarGanadoras(g, j.nombre);
 }
+// ---------- Tienda de cartillas ----------
+function cartillaHtml(card, i) {
+  let h = `<div class="pc" data-i="${i}"><h4>Cartilla ${i + 1}</h4><div class="pgrid">` + [...LET].map(l => `<div class="h">${l}</div>`).join('');
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) h += card[c][r] === 0 ? '<div class="c free">LIBRE</div>' : `<div class="c">${card[c][r]}</div>`;
+  return h + '</div></div>';
+}
+function pintarTienda(j, cerrada) {
+  P.monedas = j.monedas; P.cerrada = cerrada;
+  $('sMonedas').textContent = j.monedas;
+  $('sPrecio').max = j.monedas;
+  if (j.oferta && P.shopKey !== P.ronda + JSON.stringify(j.oferta)) {
+    P.shopKey = P.ronda + JSON.stringify(j.oferta); P.sel = new Set();
+    $('sCards').innerHTML = j.oferta.map(cartillaHtml).join('');
+  }
+  $('sMsg').textContent = cerrada ? 'La venta está cerrada. Espera la próxima ronda.' : '';
+  resumenCompra();
+}
+function resumenCompra() {
+  const n = P.sel ? P.sel.size : 0, precio = parseInt($('sPrecio').value, 10), el = $('sResumen');
+  const precioOk = Number.isInteger(precio) && precio >= 1;
+  const total = precioOk ? n * precio : 0, ok = precioOk && n > 0 && total <= P.monedas && !P.cerrada;
+  el.classList.toggle('err', precioOk && total > P.monedas);
+  if (!precioOk) el.textContent = 'Escribe un precio entero de 1 o más.';
+  else if (!n) el.textContent = 'Selecciona al menos una cartilla.';
+  else el.textContent = `${n} cartilla(s) × ${precio} = ${total} monedas · ` + (total > P.monedas ? `No te alcanzan (tienes ${P.monedas})` : `Te quedan ${P.monedas - total}`);
+  $('sComprar').disabled = !ok;
+}
+$('sCards').addEventListener('click', e => {
+  const pc = e.target.closest('.pc'); if (!pc || !P) return;
+  const i = +pc.dataset.i;
+  P.sel.has(i) ? P.sel.delete(i) : P.sel.add(i);
+  pc.classList.toggle('sel', P.sel.has(i));
+  resumenCompra();
+});
+$('sPrecio').addEventListener('input', resumenCompra);
+$('sComprar').onclick = async () => {
+  const precio = parseInt($('sPrecio').value, 10), n = P.sel.size, total = n * precio;
+  if (!confirm(`Vas a comprar ${n} cartilla(s) a ${precio} monedas cada una.\nTotal a pagar: ${total} monedas (te quedarán ${P.monedas - total}).\n¿Confirmar compra?`)) return;
+  $('sComprar').disabled = true;
+  try { pintarJugador(await call(`/api/games/${P.codigo}/buy`, { token: P.token, indices: [...P.sel], precio })); }
+  catch (e) { $('sMsg').textContent = e.message; resumenCompra(); }
+};
 function dibujarCartillas() {
   const marks = new Set(store.get(marksKey()) || []);
   $('pCards').innerHTML = P.cards.map((card, i) => {

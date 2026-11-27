@@ -19,6 +19,10 @@ const types = {
 // ---- Persistencia simple en archivo ----
 let games = {};
 try { games = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {}
+// Jugadores guardados antes de existir la tienda: ya tienen cartillas, se les marca como compra hecha
+for (const g of Object.values(games)) for (const j of g.jugadores || []) {
+  if (j.monedas === undefined) { j.monedas = 20; j.compra = j.cartillas.length ? { cantidad: j.cartillas.length, precioUnitario: 0, total: 0, fecha: g.creada, estado: 'confirmada' } : null; j.oferta = null; }
+}
 const save = () => fs.writeFile(DATA_FILE, JSON.stringify(games, null, 2), () => {});
 
 const newCode = () => {
@@ -41,6 +45,10 @@ const newCard = () => {
   return cols;
 };
 
+const MONEDAS = 20; // monedas de cada jugador por ronda
+const OFERTA = 6;   // cartillas que se muestran en la tienda
+const nuevaOferta = () => Array.from({ length: OFERTA }, newCard);
+
 const MODOS = ['horizontal', 'vertical', 'diagonal', 'carton'];
 const R5 = [0, 1, 2, 3, 4];
 // puntos [col, fila]; card[col][row]
@@ -59,7 +67,13 @@ const gana = (card, drawn, modo) => {
 const publicInfo = g => ({
   id: g.id, modo: g.modo, ronda: g.ronda, estado: g.estado,
   sorteados: g.sorteados, jugadores: g.jugadores.length,
-  ganadores: g.ganadores
+  ganadores: g.ganadores,
+  cartillasVendidas: g.jugadores.reduce((s, j) => s + j.cartillas.length, 0)
+});
+
+const playerInfo = (g, j) => ({
+  partida: publicInfo(g),
+  jugador: { nombre: j.nombre, cartillas: j.cartillas, monedas: j.monedas, compra: j.compra, oferta: j.oferta }
 });
 
 // ---- Utilidades HTTP ----
@@ -123,7 +137,7 @@ async function api(req, res, url) {
     const d = await host(); if (!d) return;
     if (MODOS.includes(d.modo)) g.modo = d.modo;
     g.ronda++; g.sorteados = []; g.ganadores = []; g.estado = 'abierta';
-    for (const j of g.jugadores) j.cartillas = j.cartillas.map(newCard);
+    for (const j of g.jugadores) Object.assign(j, { cartillas: [], monedas: MONEDAS, compra: null, oferta: nuevaOferta() });
     save();
     return json(res, 200, publicInfo(g));
   }
@@ -143,16 +157,43 @@ async function api(req, res, url) {
     const telefono = String(d.telefono || '').trim();
     if (!nombre) return json(res, 400, { error: 'Escribe tu nombre.' });
     if (!/^\+?[\d\s-]{7,15}$/.test(telefono)) return json(res, 400, { error: 'Número de contacto no válido.' });
-    const j = { token: crypto.randomBytes(12).toString('hex'), nombre, telefono, cartillas: [newCard()] };
+    const j = { token: crypto.randomBytes(12).toString('hex'), nombre, telefono,
+      cartillas: [], monedas: MONEDAS, compra: null, oferta: nuevaOferta() };
     g.jugadores.push(j); save();
     return json(res, 201, { token: j.token });
+  }
+
+  // Compra de cartillas: el jugador elige de la oferta y pone el precio por cartilla
+  if (req.method === 'POST' && parts[3] === 'buy') {
+    const d = await readBody(req);
+    const j = g.jugadores.find(x => x.token === d.token);
+    if (!j) return json(res, 404, { error: 'Jugador no encontrado.' });
+    if (g.estado === 'finalizada' || g.sorteados.length)
+      return json(res, 409, { error: 'La venta está cerrada: ya empezó el sorteo.' });
+    if (j.compra) return json(res, 409, { error: 'Ya compraste tus cartillas en esta ronda.' });
+    const precio = d.precio;
+    if (!Number.isInteger(precio) || precio < 1 || precio > j.monedas)
+      return json(res, 400, { error: `El precio debe ser un número entero entre 1 y ${j.monedas}.` });
+    const idx = d.indices;
+    if (!Array.isArray(idx) || !idx.length || new Set(idx).size !== idx.length ||
+        !idx.every(i => Number.isInteger(i) && i >= 0 && i < j.oferta.length))
+      return json(res, 400, { error: 'Selecciona al menos una cartilla válida.' });
+    const total = idx.length * precio;
+    if (total > j.monedas)
+      return json(res, 400, { error: `No te alcanzan las monedas (total ${total}, tienes ${j.monedas}).` });
+    j.cartillas = idx.map(i => j.oferta[i]);
+    j.monedas -= total;
+    j.compra = { cantidad: idx.length, precioUnitario: precio, total, fecha: Date.now(), estado: 'confirmada' };
+    j.oferta = null;
+    save();
+    return json(res, 200, playerInfo(g, j));
   }
 
   // Estado del jugador: cartillas + estado de la sala
   if (req.method === 'GET' && parts[3] === 'player') {
     const j = g.jugadores.find(x => x.token === parts[4]);
     if (!j) return json(res, 404, { error: 'Jugador no encontrado.' });
-    return json(res, 200, { partida: publicInfo(g), jugador: { nombre: j.nombre, cartillas: j.cartillas } });
+    return json(res, 200, playerInfo(g, j));
   }
   json(res, 404, { error: 'Ruta no encontrada.' });
 }

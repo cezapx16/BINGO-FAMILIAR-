@@ -21,3 +21,12 @@ Estas reglas definen cómo se comporta el sistema de bingo y deben respetarse en
 ## Participantes
 
 8. **Varias cartillas por participante.** Un participante puede jugar con varias cartillas desde una sola sesión y conexión.
+
+## Monedas y compra de cartillas
+
+9. **Monedas por jugador.** Cada jugador recibe 20 monedas al ingresar a una ronda.
+10. **Precio definido por el jugador.** El jugador indica el precio por cartilla (entero ≥ 1); el total es cantidad × precio y no puede superar sus monedas.
+11. **Importe antes de confirmar.** El sistema muestra el importe total y las monedas restantes antes de confirmar la compra.
+12. **Compra única y cierre.** Cada jugador compra una sola vez por ronda y solo antes de que salga la primera bola.
+13. **Nueva ronda.** Al iniciar una nueva ronda las monedas vuelven a 20 y el jugador compra de nuevo.
+14. **Resultado.** El servidor detecta a los ganadores y cada jugador ve si ganó o no.
