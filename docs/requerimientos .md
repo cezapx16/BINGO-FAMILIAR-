@@ -10,7 +10,7 @@
 - Iniciar, pausar, reanudar y finalizar una partida.
 - Consultar participantes, compras, cartillas vendidas y resumen de recaudación.
 
-##  Participantes y compras
+## Participantes y compras
 
 - Permitir el ingreso mediante la URL del evento, sin instalar una aplicación.
 - Solicitar los datos mínimos del participante, por ejemplo nombre y un medio de contacto.
@@ -21,7 +21,7 @@
 - Para el MVP, el pago puede ser manual o simulado; no se requiere integrar una pasarela real.
 - Evitar sobreventa mediante transacciones y validaciones en el servidor.
 
-##  Cartillas
+## Cartillas
 
 - Generar cartillas de bingo de 5 × 5 con columnas B, I, N, G y O.
 - Utilizar los rangos tradicionales: B 1–15, I 16–30, N 31–45, G 46–60 y O 61–75.
@@ -43,7 +43,7 @@
 - Mostrar el último número sorteado y el historial en orden.
 - El anfitrión puede pausar, reanudar y finalizar la partida.
 
-##  Detección de ganadores
+## Detección de ganadores
 
 - Detectar como mínimo línea horizontal, línea vertical, diagonal y cartón lleno.
 - Evaluar todas las cartillas del evento, no solo las del participante conectado.
