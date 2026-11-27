@@ -1,7 +1,7 @@
 # Requerimientos funcionales
 ---
 
-## 4.1. Administración de eventos
+## Administración de eventos
 
 - Crear, editar y consultar eventos.
 - Configurar nombre, descripción, fecha, precio por cartilla y premio total.
@@ -10,7 +10,7 @@
 - Iniciar, pausar, reanudar y finalizar una partida.
 - Consultar participantes, compras, cartillas vendidas y resumen de recaudación.
 
-## 4.2. Participantes y compras
+## Participantes y compras
 
 - Permitir el ingreso mediante la URL del evento, sin instalar una aplicación.
 - Solicitar los datos mínimos del participante, por ejemplo nombre y un medio de contacto.
@@ -21,7 +21,7 @@
 - Para el MVP, el pago puede ser manual o simulado; no se requiere integrar una pasarela real.
 - Evitar sobreventa mediante transacciones y validaciones en el servidor.
 
-## 4.3. Cartillas
+## Cartillas
 
 - Generar cartillas de bingo de 5 × 5 con columnas B, I, N, G y O.
 - Utilizar los rangos tradicionales: B 1–15, I 16–30, N 31–45, G 46–60 y O 61–75.
@@ -32,7 +32,7 @@
 - Mostrar todas las cartillas del participante y permitir cambiar entre ellas.
 - Marcar automáticamente las coincidencias a medida que se reciben los números sorteados.
 
-## 4.4. Sorteo y juego en tiempo real
+##  Sorteo y juego en tiempo real
 
 - El anfitrión dispone de un panel para sortear el siguiente número.
 - El sorteo se ejecuta en el servidor; el navegador no decide el resultado.
@@ -43,7 +43,7 @@
 - Mostrar el último número sorteado y el historial en orden.
 - El anfitrión puede pausar, reanudar y finalizar la partida.
 
-## 4.5. Detección de ganadores
+## Detección de ganadores
 
 - Detectar como mínimo línea horizontal, línea vertical, diagonal y cartón lleno.
 - Evaluar todas las cartillas del evento, no solo las del participante conectado.
@@ -52,7 +52,7 @@
 - Registrar cartilla ganadora, participante, patrón y número de sorteo en el que se completó.
 - El anfitrión podrá revisar y confirmar el resultado.
 
-## 4.6. Resumen contable del evento
+##  Resumen contable del evento
 
 El panel del anfitrión deberá mostrar, como mínimo:
 
@@ -65,7 +65,7 @@ El panel del anfitrión deberá mostrar, como mínimo:
 
 > El premio es un monto global definido por el anfitrión. En esta primera versión, la plataforma registra la información, pero no recauda, custodia ni distribuye dinero automáticamente.
 
-## 4.7. Historial de partidas
+##  Historial de partidas
 
 - Guardar los datos del evento, participantes, compras y cartillas.
 - Guardar todos los números sorteados en el orden exacto en que salieron.
