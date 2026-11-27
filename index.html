@@ -218,6 +218,11 @@
       </select>
       <button class="btn ghost" id="nueva">Nueva ronda</button>
     </div>
+    <div class="controls" id="autoCtl" hidden style="margin-top:12px">
+      <button class="btn ghost" id="pausar">⏸ Pausar</button>
+      <button class="btn ghost" id="reanudar">▶ Reanudar</button>
+      <button class="btn ghost" id="finalizar">⏹ Finalizar partida</button>
+    </div>
     <div class="msg err" id="hMsg" style="text-align:center"></div>
   </div>
   <div class="panelbox stage">
@@ -252,6 +257,16 @@
   </div>
   <div class="cards" id="pCards"></div>
   <p class="tip">Toca un número para marcarlo. Los que ya salieron tienen borde dorado. El sistema detecta automáticamente al ganador.</p>
+</div>
+
+<!-- ============ PARTIDA FINALIZADA (jugador) ============ -->
+<div class="view" id="vEnd" hidden>
+  <div class="panelbox" style="max-width:440px;margin:40px auto;width:100%;text-align:center">
+    <div style="font-size:3rem">🏁</div>
+    <h2>Partida finalizada</h2>
+    <p>El anfitrión terminó el bingo. ¡Gracias por jugar!</p>
+    <button class="btn primary" id="btnEndInicio" style="width:100%">Ir al inicio</button>
+  </div>
 </div>
 
 <!-- ============ REGISTRO ============ -->
@@ -293,11 +308,11 @@ let timers = [];
 const stopTimers = () => { timers.forEach(clearInterval); timers = []; autoOn = false; };
 function show(v) {
   stopTimers();
-  ['Landing', 'Host', 'Join', 'Play'].forEach(x => $('v' + x).hidden = x !== v);
+  ['Landing', 'Host', 'Join', 'Play', 'End'].forEach(x => $('v' + x).hidden = x !== v);
   window.scrollTo(0, 0);
   if (v === 'Landing') { history.replaceState(null, '', '/'); initVolver(); }
 }
-$('logo').onclick = $('btnInicio').onclick = () => show('Landing');
+$('logo').onclick = $('btnInicio').onclick = $('btnEndInicio').onclick = () => show('Landing');
 $('btnCrearHero').onclick = () => { $('salas').scrollIntoView({behavior: 'smooth'}); };
 $('btnUnirteHero').onclick = () => { $('boxUnir').scrollIntoView({behavior: 'smooth'}); $('codigo').focus({preventScroll: true}); };
 
@@ -351,29 +366,53 @@ function pintarHost(g) {
   $('hChips').innerHTML = chipsHtml(s);
   $('hModo').value = g.modo; $('hModo').disabled = s.length > 0;
   const w = g.ganadores.length;
-  $('hWin').hidden = !w; if (w) $('hWin').textContent = '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
-  $('sacar').disabled = !!w || s.length >= 75;
-  if (w && autoOn) toggleAuto(false);
+  const fin = g.estado === 'finalizada';
+  $('hWin').hidden = !w && !fin;
+  if (w) $('hWin').textContent = '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
+  else if (fin) $('hWin').textContent = '🏁 Partida finalizada. El bingo ha terminado.';
+  $('sacar').disabled = !!w || fin || s.length >= 75;
+  $('hModo').disabled = s.length > 0 || fin;
+  if ((w || fin) && autoOn) toggleAuto(false);
+  if (fin && autoMode) { autoMode = false; syncAuto(); }
+  $('auto').disabled = !!w || fin || s.length >= 75;
 }
 async function sacar() {
   try { pintarHost(await call(`/api/games/${H.id}/draw`, { hostToken: H.token })); $('hMsg').textContent = ''; }
   catch (e) { $('hMsg').textContent = e.message; if (autoOn) toggleAuto(false); }
 }
-let autoTimer = null;
+let autoTimer = null, autoMode = false;
 function toggleAuto(on) {
   autoOn = on; clearInterval(autoTimer);
-  $('auto').classList.toggle('on', on); $('auto').textContent = on ? '⏸ Detener' : '▶ Automático';
-  if (on) { sacar(); autoTimer = setInterval(sacar, 5000); timers.push(autoTimer); }
+  if (on) { autoMode = true; sacar(); autoTimer = setInterval(sacar, 5000); timers.push(autoTimer); }
+  syncAuto();
 }
+function syncAuto() {
+  $('auto').hidden = autoMode;
+  $('autoCtl').hidden = !autoMode;
+  $('pausar').disabled = !autoOn;
+  $('reanudar').disabled = autoOn;
+}
+function salirAuto() { autoMode = false; toggleAuto(false); }
 $('sacar').onclick = sacar;
-$('auto').onclick = () => toggleAuto(!autoOn);
+$('auto').onclick = () => toggleAuto(true);
+$('pausar').onclick = () => toggleAuto(false);
+$('reanudar').onclick = () => toggleAuto(true);
+$('finalizar').onclick = async () => {
+  if (!confirm('¿Finalizar la partida? El bingo se termina para todos los jugadores.')) return;
+  salirAuto();
+  try {
+    await call(`/api/games/${H.id}/finish`, { hostToken: H.token });
+    store.del('bingo:host'); H = null;
+    show('Landing');
+  } catch (e) { $('hMsg').textContent = e.message; }
+};
 $('hModo').onchange = async () => {
   try { pintarHost(await call(`/api/games/${H.id}/mode`, { hostToken: H.token, modo: $('hModo').value })); $('hMsg').textContent = ''; }
   catch (e) { $('hMsg').textContent = e.message; }
 };
 $('nueva').onclick = async () => {
   if (!confirm('¿Iniciar una nueva ronda? Se borran las bolas y los jugadores recibirán cartillas nuevas.')) return;
-  toggleAuto(false);
+  salirAuto();
   try { pintarHost(await call(`/api/games/${H.id}/reset`, { hostToken: H.token, modo: $('hModo').value })); $('hMsg').textContent = ''; }
   catch (e) { $('hMsg').textContent = e.message; }
 };
@@ -405,7 +444,8 @@ $('formEntrar').onsubmit = e => {
 };
 async function entrar(codigo, msgEl) {
   try {
-    await call('/api/games/' + encodeURIComponent(codigo));
+    const info = await call('/api/games/' + encodeURIComponent(codigo));
+    if (info.estado === 'finalizada') throw new Error('Esta partida ya finalizó.');
     history.replaceState(null, '', '/p/' + codigo);
     const p = store.get('bingo:p:' + codigo);
     if (p && p.token) return jugar(codigo, p.token);
@@ -439,13 +479,21 @@ async function jugar(codigo, token) {
 const marksKey = () => `bingo:m:${P.codigo}:${P.ronda}:${P.token}`;
 function pintarJugador(d) {
   const g = d.partida, s = g.sorteados, last = s[s.length - 1];
+  if (g.estado === 'finalizada') {
+    store.del('bingo:p:' + P.codigo);
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
+    show('End'); history.replaceState(null, '', '/');
+    return;
+  }
   $('pNombre').textContent = d.jugador.nombre;
   pintarBola($('pBola'), g, P.last); P.last = last || 0;
   $('pInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · Gana: ${modoTxt(g.modo)}`;
   $('pChips').innerHTML = chipsHtml(s);
   const yo = g.ganadores.filter(w => w.nombre === d.jugador.nombre);
-  $('pWin').hidden = !g.ganadores.length;
+  const fin = g.estado === 'finalizada';
+  $('pWin').hidden = !g.ganadores.length && !fin;
   if (g.ganadores.length) $('pWin').textContent = yo.length ? '🏆 ¡BINGO! ¡GANASTE!' : '🏆 ¡BINGO! Ganó: ' + ganadoresTxt(g);
+  else if (fin) $('pWin').textContent = '🏁 Partida finalizada. El bingo ha terminado.';
   if (g.ronda !== P.ronda) { P.ronda = g.ronda; P.cardsKey = ''; }
   // Redibujar cartillas solo si cambió la ronda o las cartillas (para no perder el foco)
   const key = g.ronda + JSON.stringify(d.jugador.cartillas);

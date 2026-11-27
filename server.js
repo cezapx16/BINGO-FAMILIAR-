@@ -100,6 +100,7 @@ async function api(req, res, url) {
 
   if (req.method === 'POST' && parts[3] === 'draw') {
     if (!(await host())) return;
+    if (g.estado === 'finalizada') return json(res, 409, { error: 'La partida ya finalizó. Inicia una nueva ronda.' });
     if (g.ganadores.length) return json(res, 409, { error: 'Ya hay ganador. Inicia una nueva ronda.' });
     if (g.sorteados.length >= 75) return json(res, 409, { error: 'Ya salieron las 75 bolas.' });
     let n;
@@ -109,6 +110,12 @@ async function api(req, res, url) {
       j.cartillas.forEach((c, i) => { if (gana(c, g.sorteados, g.modo)) g.ganadores.push({ nombre: j.nombre, cartilla: i + 1 }); });
     if (g.ganadores.length) g.estado = 'terminada';
     save();
+    return json(res, 200, publicInfo(g));
+  }
+
+  if (req.method === 'POST' && parts[3] === 'finish') {
+    if (!(await host())) return;
+    g.estado = 'finalizada'; save();
     return json(res, 200, publicInfo(g));
   }
 
@@ -124,6 +131,7 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[3] === 'mode') {
     const d = await host(); if (!d) return;
     if (!MODOS.includes(d.modo)) return json(res, 400, { error: 'Modo no válido.' });
+    if (g.estado === 'finalizada') return json(res, 409, { error: 'La partida ya finalizó. Inicia una nueva ronda.' });
     if (g.sorteados.length) return json(res, 409, { error: 'Cambia el modo antes de sacar bolas o inicia nueva ronda.' });
     g.modo = d.modo; save();
     return json(res, 200, publicInfo(g));
