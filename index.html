@@ -372,6 +372,7 @@ function desconectar() { if (sock) { sock.disconnect(); sock = null; } }
 function show(v) {
   stopTimers();
   ['Landing', 'Host', 'Join', 'Play', 'End'].forEach(x => $('v' + x).hidden = x !== v);
+  delete $('hBola').dataset.v; delete $('pBola').dataset.v;
   $('ovGanaste').classList.remove('open');
   window.scrollTo(0, 0);
   if (v === 'Landing') { history.replaceState(null, '', '/'); store.del('bingo:h'); }
@@ -415,8 +416,35 @@ function tickContador() {
   }
 }
 setInterval(tickContador, 250);
+// Sonido suave al salir una bola. Los navegadores (sobre todo en celular) bloquean el audio hasta un toque del usuario,
+// así que se crea/reanuda el AudioContext en el primer toque y luego se reutiliza.
+let audioCtx = null;
+function desbloquearAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state !== 'running') audioCtx.resume();
+  } catch {}
+}
+['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, desbloquearAudio, { passive: true }));
+function sonidoBola() {
+  try {
+    desbloquearAudio();
+    const c = audioCtx; if (!c || c.state !== 'running') return;
+    const t = c.currentTime, osc = c.createOscillator(), gain = c.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(1200, t); osc.frequency.setValueAtTime(1600, t + 0.08);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(t); osc.stop(t + 0.3);
+  } catch {}
+}
 function pintarBola(el, g, prev) {
   const s = g.sorteados, last = s[s.length - 1];
+  if (last && last !== prev && el.dataset.v) sonidoBola(); // la primera pintada de la vista no suena
+  el.dataset.v = '1';
   el.innerHTML = last ? `<div><div class="l">${letra(last)}</div><div class="n">${last}</div></div>` : '<div><div class="n">?</div></div>';
   if (last && last !== prev) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 }
