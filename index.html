@@ -578,10 +578,10 @@ const premioHtml = g => g.compraron
   : '';
 function celebrar(g, gano, anfitrion) {
   $('gIcono').textContent = gano || anfitrion ? '🏆' : '😔';
-  $('gTitulo').textContent = anfitrion ? '¡BINGO!' : gano ? '¡GANASTE!' : 'No ganaste';
+  $('gTitulo').textContent = anfitrion ? (new Set(g.ganadores.map(w => w.nombre)).size > 1 ? '¡GANADORES!' : '¡GANADOR!') : gano ? '¡GANASTE!' : 'No ganaste';
   $('gPremio').textContent = anfitrion ? (g.premio ? `Premio total: ${g.premio} 🪙` : '')
     : gano && g.premioGanador ? `GANASTE ${g.premioGanador} MONEDAS 🪙` : '';
-  $('gSub').textContent = gano && !anfitrion ? '¡Felicitaciones!' : 'Ganó: ' + ganadoresTxt(g);
+  $('gSub').textContent = gano && !anfitrion ? '¡Felicitaciones!' : (anfitrion ? '🏆 ' : 'Ganó: ') + ganadoresTxt(g);
   $('ovGanaste').classList.add('open');
   if (gano) try { navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 600]); } catch {}
   let n = 10;
