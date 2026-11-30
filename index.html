@@ -374,7 +374,7 @@ function show(v) {
   ['Landing', 'Host', 'Join', 'Play', 'End'].forEach(x => $('v' + x).hidden = x !== v);
   $('ovGanaste').classList.remove('open');
   window.scrollTo(0, 0);
-  if (v === 'Landing') history.replaceState(null, '', '/');
+  if (v === 'Landing') { history.replaceState(null, '', '/'); store.del('bingo:h'); }
 }
 $('logo').onclick = $('btnInicio').onclick = $('btnEndInicio').onclick = () => show('Landing');
 
@@ -433,6 +433,7 @@ async function abrirHost(id, token) {
   $('hWa').href = 'https://wa.me/?text=' + encodeURIComponent(`¡Únete a mi bingo! ${url}`);
   $('hWarn').hidden = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base);
   show('Host'); history.replaceState(null, '', '/');
+  store.set('bingo:h', { id, token }); // para seguir en esta pantalla si se refresca
   const g = await call('/api/games/' + id);
   if (g.ganadores.length) H.celebrado = g.ronda; // ya había ganador: no volver a echarlo al inicio
   pintarHost(g);
@@ -702,7 +703,11 @@ $('form').onsubmit = e => {
   const m = location.pathname.match(/^\/p\/([A-Za-z0-9]{6})\/?$/);
   const q = new URLSearchParams(location.search).get('sala');
   const c = (m && m[1]) || (q && q.trim());
-  if (c) entrar(c.toUpperCase());
+  if (c) return entrar(c.toUpperCase());
+  const h = store.get('bingo:h'); // anfitrión que refrescó la página: volver a su sala
+  if (h && h.id && h.token) call('/api/games/' + h.id).then(g => {
+    if (g.estado === 'finalizada') store.del('bingo:h'); else abrirHost(h.id, h.token);
+  }).catch(e => { if (e.status === 404) store.del('bingo:h'); });
 })();
 </script>
 </body>
