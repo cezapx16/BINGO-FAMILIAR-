@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Estado de una sala (evento). OPEN = venta abierta, PLAYING = sorteo en curso,
+/// WON = ya hay ganador(es), FINISHED = cerrada por el anfitrión.
+enum GameStatus {
+  OPEN
+  PLAYING
+  WON
+  FINISHED
+}
+
+/// Patrón con el que se gana la ronda.
+enum WinMode {
+  HORIZONTAL
+  VERTICAL
+  DIAGONAL
+  FULL_CARD
+}
+
+enum PurchaseStatus {
+  PENDING
+  CONFIRMED
+}
+
+/// Sala / evento. Su `code` es la URL pública única (/p/CODE).
+model Game {
+  id             String     @id @default(cuid())
+  code           String     @unique
+  hostTokenHash  String
+  mode           WinMode    @default(HORIZONTAL)
+  status         GameStatus @default(OPEN)
+  /// Ronda actual; al iniciar una nueva se incrementa y se conserva el historial de las anteriores.
+  round          Int        @default(1)
+  lastDrawAt     DateTime?
+  drawIntervalMs Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  players   Player[]
+  cards     Card[]
+  purchases Purchase[]
+  draws     Draw[]
+  winners   Winner[]
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  gameId    String
+  tokenHash String   @unique
+  name      String
+  phone     String
+  /// Monedas disponibles en la ronda actual (vuelven a 20 en cada ronda).
+  coins     Int      @default(20)
+  createdAt DateTime @default(now())
+
+  game      Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  cards     Card[]
+  purchases Purchase[]
+  winners   Winner[]
+
+  @@index([gameId])
+}
+
+/// Compra de cartillas de un jugador. Una sola por jugador y ronda.
+model Purchase {
+  id        String         @id @default(cuid())
+  gameId    String
+  playerId  String
+  round     Int
+  quantity  Int
+  unitPrice Int
+  total     Int
+  status    PurchaseStatus @default(CONFIRMED)
+  createdAt DateTime       @default(now())
+
+  game   Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cards  Card[]
+
+  @@unique([playerId, round])
+  @@index([gameId, round])
+}
+
+/// Cartilla 5x5. Mientras `purchaseId` es null es solo una oferta de la tienda;
+/// al comprarla queda asociada a la compra y sus números no vuelven a cambiar.
+model Card {
+  id         String   @id @default(cuid())
+  gameId     String
+  playerId   String
+  round      Int
+  /// Posición en la tienda (0..9).
+  slot       Int
+  /// Orden dentro de la compra (1..n); null mientras sea oferta.
+  seq        Int?
+  /// numbers[col][fila]; 0 = casilla libre.
+  numbers    Json
+  purchaseId String?
+  createdAt  DateTime @default(now())
+
+  game     Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player   Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  winners  Winner[]
+
+  @@unique([playerId, round, slot])
+  @@index([gameId, round])
+}
+
+/// Número sorteado. El orden y la unicidad los garantiza la base de datos.
+model Draw {
+  id      String   @id @default(cuid())
+  gameId  String
+  round   Int
+  /// Posición del sorteo dentro de la ronda (1..75).
+  order   Int
+  number  Int
+  drawnAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, round, order])
+  @@unique([gameId, round, number])
+}
+
+/// Cartilla ganadora, con el patrón y el sorteo en el que se completó.
+model Winner {
+  id        String   @id @default(cuid())
+  gameId    String
+  round     Int
+  cardId    String
+  playerId  String
+  pattern   WinMode
+  drawOrder Int
+  createdAt DateTime @default(now())
+
+  game   Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId])
+  @@index([gameId, round])
+}
