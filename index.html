@@ -218,7 +218,6 @@
     <p style="margin-bottom:10px">Comparte este enlace con los jugadores:</p>
     <div class="linkrow"><input id="hUrl" readonly><button class="btn primary" id="hCopiar">Copiar enlace</button></div>
     <a id="hWa" class="btn ghost" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;text-decoration:none;font-size:.9rem;padding:8px 16px">Compartir por WhatsApp</a>
-    <div class="warn" id="hWarn" hidden>Este enlace usa <b>localhost</b> y solo funciona en este equipo. Abre la página con la URL pública que muestra la terminal para compartirla en otras redes.</div>
   </div>
   <div class="panelbox">
     <div class="hpremio" id="hPremio"></div>
@@ -361,11 +360,11 @@ const stopTimers = () => { timers.forEach(clearInterval); timers = []; autoOn = 
 // Tiempo real (Socket.IO): el servidor avisa en cuanto cambia la sala. El sondeo cada 10 s queda de respaldo.
 const POLL_MS = 10000;
 let sock = null;
-function conectarSala(codigo, onCambio) {
+function conectarSala(codigo, onCambio, hostToken) {
   desconectar();
   if (typeof io === 'undefined') return;
   sock = io();
-  sock.on('connect', () => sock.emit('sala', codigo)); // también al reconectar
+  sock.on('connect', () => sock.emit('sala', codigo, hostToken)); // también al reconectar
   sock.on('cambio', onCambio);
 }
 function desconectar() { if (sock) { sock.disconnect(); sock = null; } }
@@ -459,15 +458,18 @@ async function abrirHost(id, token) {
   const base = await baseUrl(), url = `${base}/p/${id}`;
   $('hCodigo').textContent = id; $('hUrl').value = url; $('hMsg').textContent = '';
   $('hWa').href = 'https://wa.me/?text=' + encodeURIComponent(`¡Únete a mi bingo! ${url}`);
-  $('hWarn').hidden = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base);
   show('Host'); history.replaceState(null, '', '/');
   store.set('bingo:h', { id, token }); // para seguir en esta pantalla si se refresca
   const g = await call('/api/games/' + id);
   if (g.ganadores.length) H.celebrado = g.ronda; // ya había ganador: no volver a echarlo al inicio
   pintarHost(g);
-  conectarSala(id, g => { if (H && H.id === g.id) pintarHost(g); });
+  conectarSala(id, g => { if (H && H.id === g.id) pintarHost(g); }, token);
   timers.push(setInterval(() => call('/api/games/' + id).then(pintarHost).catch(() => {}), POLL_MS));
 }
+// Al cerrar la ventana el anfitrión avisa de inmediato; si solo refresca, la nueva página reconecta y cancela el cierre.
+addEventListener('pagehide', () => {
+  if (H) try { navigator.sendBeacon(`/api/games/${H.id}/leave`, new Blob([JSON.stringify({ hostToken: H.token })], { type: 'application/json' })); } catch {}
+});
 function pintarHost(g) {
   const s = g.sorteados, last = s[s.length - 1];
   tab.querySelectorAll('span').forEach(el => { const n = +el.dataset.n; el.className = n === last ? 'last' : s.includes(n) ? 'd' : ''; });
@@ -553,13 +555,17 @@ $('formEntrar').onsubmit = e => {
 async function entrar(codigo, msgEl) {
   try {
     const info = await call('/api/games/' + encodeURIComponent(codigo));
-    if (info.estado === 'finalizada') throw new Error('Esta partida ya finalizó.');
+    if (info.estado === 'finalizada') { store.del('bingo:p:' + codigo); show('End'); history.replaceState(null, '', '/'); return; }
     history.replaceState(null, '', '/p/' + codigo);
     const p = store.get('bingo:p:' + codigo);
     if (p && p.token) return jugar(codigo, p.token);
     $('jCodigo').textContent = codigo; $('jMsg').textContent = '';
     show('Join'); history.replaceState(null, '', '/p/' + codigo);
     $('jNombre').focus();
+    // Sin inscribirse también se entera si el anfitrión termina la partida
+    const revisar = g => { if (g.estado === 'finalizada') { show('End'); history.replaceState(null, '', '/'); } };
+    conectarSala(codigo, revisar);
+    timers.push(setInterval(() => call('/api/games/' + codigo).then(revisar).catch(() => {}), POLL_MS));
   } catch (e) { (msgEl || $('msgEntrar')).textContent = e.message; if (!msgEl) show('Landing'); }
 }
 $('jCerrar').onclick = () => show('Landing');

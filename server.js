@@ -149,6 +149,14 @@ async function api(req, res, url) {
     return json(res, 200, publicInfo(g));
   }
 
+  // El navegador del anfitrión avisa al cerrarse la ventana (sendBeacon), sin esperar a que caiga el socket
+  if (req.method === 'POST' && parts[3] === 'leave') {
+    if (!(await host())) return;
+    hostConn(g).n = 0;
+    programarCierre(g);
+    return json(res, 200, {});
+  }
+
   if (req.method === 'POST' && parts[3] === 'reset') {
     const d = await host(); if (!d) return;
     if (MODOS.includes(d.modo)) g.modo = d.modo;
@@ -233,14 +241,32 @@ const server = http.createServer(async (req, res) => {
 // Tiempo real: cada sala es un "room" de Socket.IO. Al cambiar el estado se avisa a todos los conectados;
 // los datos personales (cartillas, monedas) cada cliente los pide por su ruta con token.
 const io = new Server(server);
+const hostConns = new Map(); // fuera de `games` para que no se guarde en el JSON
+const hostConn = g => { if (!hostConns.has(g.id)) hostConns.set(g.id, { n: 0, timer: null }); return hostConns.get(g.id); };
 io.on('connection', socket => {
-  socket.on('sala', codigo => {
+  socket.on('sala', (codigo, hostToken) => {
     const g = games[String(codigo || '').toUpperCase()];
     if (!g) return;
     socket.join(g.id);
+    if (hostToken && hostToken === g.hostToken) { socket.hostGame = g; const h = hostConn(g); h.n++; clearTimeout(h.timer); }
     socket.emit('cambio', publicInfo(g));
   });
+  // Si el anfitrión cierra la ventana (y no vuelve en unos segundos, p. ej. al refrescar), la partida termina.
+  socket.on('disconnect', () => {
+    const g = socket.hostGame; if (!g) return;
+    const h = hostConn(g); h.n = Math.max(0, h.n - 1);
+    programarCierre(g);
+  });
 });
+// Anfitrión ausente: la partida termina en ~0.5 s salvo que vuelva (p. ej. al refrescar la página).
+function programarCierre(g) {
+  const h = hostConn(g);
+  clearTimeout(h.timer);
+  h.timer = setTimeout(() => {
+    if (h.n > 0 || g.estado === 'finalizada') return;
+    g.estado = 'finalizada'; save(); notify(g);
+  }, 500);
+}
 function notify(g) { io.to(g.id).emit('cambio', publicInfo(g)); }
 
 server.listen(PORT, '0.0.0.0', () => {
