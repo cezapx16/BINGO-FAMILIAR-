@@ -69,6 +69,8 @@
     background:radial-gradient(circle at 30% 30%,#fff,var(--gold) 55%,#d97706);box-shadow:0 14px 34px rgba(0,0,0,.45)}
   .bigball .l{font-size:clamp(1.1rem,4.5vw,1.7rem);font-weight:800;line-height:1}
   .bigball .n{font-size:clamp(2.8rem,14vw,5rem);font-weight:900;line-height:1}
+  .countdown{font-weight:800;font-size:1.05rem;min-height:1.6em;padding:4px 14px;border-radius:999px;background:rgba(255,255,255,.15)}
+  .countdown.ya{background:var(--gold);color:var(--p1)}
   .bigball.pop{animation:pop .5s}
   @keyframes pop{0%{transform:scale(.3) rotate(-90deg)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
   .win{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:var(--p1);border-radius:16px;padding:14px;font-weight:800;font-size:1.15rem;text-align:center}
@@ -240,6 +242,7 @@
   </div>
   <div class="panelbox stage">
     <div class="bigball" id="hBola"></div>
+    <div class="countdown" id="hCont"></div>
     <div id="hInfo"></div>
     <div class="chips" id="hChips"></div>
     <div class="win" id="hWin" hidden></div>
@@ -269,6 +272,7 @@
   <div class="panelbox stage">
     <h2>Sala <span id="pCodigo"></span> · <span id="pNombre"></span></h2>
     <div class="bigball" id="pBola"></div>
+    <div class="countdown" id="pCont"></div>
     <div id="pInfo"></div>
     <div class="chips" id="pChips"></div>
     <div class="win" id="pWin" hidden></div>
@@ -393,6 +397,24 @@ for (let r = 0; r < 5; r++) {
   row.innerHTML = `<b>${LET[r]}</b>` + Array.from({length: 15}, (_, i) => `<span data-n="${r*15+i+1}">${r*15+i+1}</span>`).join('');
   tab.appendChild(row);
 }
+// Contador: segundos para que cambie la bola (el servidor informa cuándo salió la última y cada cuánto sale la siguiente)
+let contInfo = { h: null, p: null };
+function setContador(id, g) {
+  const fin = g.estado !== 'abierta' && g.estado !== 'jugando';
+  contInfo[id] = fin || !g.ultimaBola || !g.intervalo ? null : { en: g.ultimaBola + g.intervalo - g.ahora, desde: Date.now() };
+  tickContador();
+}
+function tickContador() {
+  for (const id of ['h', 'p']) {
+    const el = $(id + 'Cont'); if (!el) continue;
+    const c = id === 'h' && !autoOn ? null : contInfo[id];
+    const s = c ? Math.ceil((c.en - (Date.now() - c.desde)) / 1000) : 0;
+    el.classList.toggle('ya', !!c && s <= 0);
+    el.textContent = !c ? (id === 'p' ? '⏳ Esperando la próxima bola…' : '')
+      : s > 0 ? `⏱ Próxima bola en ${s} s` : '🎲 ¡Saliendo la bola!';
+  }
+}
+setInterval(tickContador, 250);
 function pintarBola(el, g, prev) {
   const s = g.sorteados, last = s[s.length - 1];
   el.innerHTML = last ? `<div><div class="l">${letra(last)}</div><div class="n">${last}</div></div>` : '<div><div class="n">?</div></div>';
@@ -420,7 +442,7 @@ async function abrirHost(id, token) {
 function pintarHost(g) {
   const s = g.sorteados, last = s[s.length - 1];
   tab.querySelectorAll('span').forEach(el => { const n = +el.dataset.n; el.className = n === last ? 'last' : s.includes(n) ? 'd' : ''; });
-  pintarBola($('hBola'), g, H.last); H.last = last || 0;
+  pintarBola($('hBola'), g, H.last); H.last = last || 0; setContador('h', g);
   $('hInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · ${g.jugadores} jugador(es) · ${g.cartillasVendidas} cartilla(s) vendidas · Gana: ${modoTxt(g.modo)}`;
   $('hPremio').innerHTML = g.compraron
     ? `🏆 Premio total: ${g.premio} 🪙<small>${g.compraron} de ${g.jugadores} jugador(es) ya compraron · ${g.cartillasVendidas} cartilla(s) vendidas</small>`
@@ -440,7 +462,7 @@ function pintarHost(g) {
   $('auto').disabled = !!w || fin || s.length >= 75;
 }
 async function sacar() {
-  try { pintarHost(await call(`/api/games/${H.id}/draw`, { hostToken: H.token })); $('hMsg').textContent = ''; }
+  try { pintarHost(await call(`/api/games/${H.id}/draw`, { hostToken: H.token, intervalo: autoOn ? 5000 : 0 })); $('hMsg').textContent = ''; }
   catch (e) { $('hMsg').textContent = e.message; if (autoOn) toggleAuto(false); }
 }
 let autoTimer = null, autoMode = false;
@@ -545,7 +567,7 @@ function pintarJugador(d) {
     return;
   }
   $('pNombre').textContent = d.jugador.nombre;
-  pintarBola($('pBola'), g, P.last); P.last = last || 0;
+  pintarBola($('pBola'), g, P.last); P.last = last || 0; setContador('p', g);
   $('pInfo').textContent = `Ronda ${g.ronda} · ${s.length}/75 bolas · Gana: ${modoTxt(g.modo)}`;
   $('pChips').innerHTML = chipsHtml(s);
   const yo = g.ganadores.filter(w => w.nombre === d.jugador.nombre);

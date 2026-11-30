@@ -81,6 +81,7 @@ const premioInfo = g => {
 const publicInfo = g => ({
   id: g.id, modo: g.modo, ...premioInfo(g), ronda: g.ronda, estado: g.estado,
   sorteados: g.sorteados, jugadores: g.jugadores.length,
+  ultimaBola: g.ultimaBola || 0, intervalo: g.intervalo || 0, ahora: Date.now(),
   ganadores: g.ganadores,
   cartillasVendidas: g.jugadores.reduce((s, j) => s + j.cartillas.length, 0)
 });
@@ -127,13 +128,14 @@ async function api(req, res, url) {
   if (req.method === 'GET' && parts.length === 3) return json(res, 200, publicInfo(g));
 
   if (req.method === 'POST' && parts[3] === 'draw') {
-    if (!(await host())) return;
+    const d = await host(); if (!d) return;
     if (g.estado === 'finalizada') return json(res, 409, { error: 'La partida ya finalizó. Inicia una nueva ronda.' });
     if (g.ganadores.length) return json(res, 409, { error: 'Ya hay ganador. Inicia una nueva ronda.' });
     if (g.sorteados.length >= 75) return json(res, 409, { error: 'Ya salieron las 75 bolas.' });
     let n;
     do { n = crypto.randomInt(1, 76); } while (g.sorteados.includes(n));
     g.sorteados.push(n); g.estado = 'jugando';
+    g.ultimaBola = Date.now(); g.intervalo = Math.min(Math.max(+d.intervalo || 0, 0), 60000);
     for (const j of g.jugadores)
       j.cartillas.forEach((c, i) => { if (gana(c, g.sorteados, g.modo)) g.ganadores.push({ nombre: j.nombre, cartilla: i + 1 }); });
     if (g.ganadores.length) g.estado = 'terminada';
@@ -150,7 +152,7 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[3] === 'reset') {
     const d = await host(); if (!d) return;
     if (MODOS.includes(d.modo)) g.modo = d.modo;
-    g.ronda++; g.sorteados = []; g.ganadores = []; g.estado = 'abierta';
+    g.ronda++; g.sorteados = []; g.ganadores = []; g.ultimaBola = 0; g.intervalo = 0; g.estado = 'abierta';
     for (const j of g.jugadores) Object.assign(j, { cartillas: [], monedas: MONEDAS, compra: null, oferta: nuevaOferta() });
     save(); notify(g);
     return json(res, 200, publicInfo(g));
