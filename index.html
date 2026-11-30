@@ -618,12 +618,29 @@ function pintarJugador(d) {
   if (comprado && c) $('pCompra').innerHTML = `Compraste ${c.cantidad} cartilla(s)` + (c.total ? ` por ${c.total} 🪙` : '') + ` · Te quedan ${j.monedas} 🪙`
     + premioHtml(g);
   $('sPremio').innerHTML = premioHtml(g);
-  if (g.ganadores.length && P.celebrado !== g.ronda) { P.celebrado = g.ronda; celebrar(g, yo.length > 0); }
   if (!comprado) pintarTienda(j, s.length > 0);
   // Redibujar cartillas solo si cambió la ronda o las cartillas (para no perder el foco)
   const key = g.ronda + JSON.stringify(j.cartillas);
   if (key !== P.cardsKey) { P.cardsKey = key; P.cards = j.cartillas; dibujarCartillas(); }
   P.drawn = s; marcarSalidos(); marcarGanadoras(g, j.nombre);
+  if (g.ganadores.length && P.celebrado !== g.ronda) {
+    P.celebrado = g.ronda;
+    if (yo.length) completarMarcas(yo.map(w => w.cartilla)).then(() => celebrar(g, true));
+    else celebrar(g, false);
+  }
+}
+// Antes de GANASTE: el jugador marca a mano las casillas salidas de su cartilla ganadora (máx. 30 s)
+let revisarMarcas = null;
+function completarMarcas(cartillas) {
+  const pend = () => [...$('pCards').querySelectorAll('.pc')].filter(pc => cartillas.includes(+pc.dataset.i))
+    .flatMap(pc => [...pc.querySelectorAll('button[data-n]')]).filter(b => P.drawn.includes(+b.dataset.n) && !b.classList.contains('m'));
+  if (!pend().length) return Promise.resolve();
+  $('pWin').textContent = '🏆 ¡Tienes BINGO! Marca las casillas que salieron';
+  return new Promise(done => {
+    const fin = () => { clearTimeout(t); revisarMarcas = null; setTimeout(done, 600); };
+    const t = setTimeout(fin, 30000);
+    revisarMarcas = () => { if (!pend().length) fin(); };
+  });
 }
 // Al salir un ganador: pantalla de resultado y regreso automático a la página principal
 let volverTimer = null;
@@ -706,6 +723,7 @@ $('pCards').addEventListener('click', e => {
   const marks = new Set(store.get(marksKey()) || []);
   marks.has(b.dataset.k) ? marks.delete(b.dataset.k) : marks.add(b.dataset.k);
   store.set(marksKey(), [...marks]);
+  if (revisarMarcas) revisarMarcas();
 });
 function marcarSalidos() { $('pCards').querySelectorAll('button[data-n]').forEach(b => b.classList.toggle('salio', P.drawn.includes(+b.dataset.n))); }
 function marcarGanadoras(g, nombre) {
