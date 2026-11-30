@@ -151,8 +151,7 @@
 <header>
   <div class="logo" id="logo">BINGO<span>★</span>PARTY</div>
   <nav>
-    <button class="btn ghost" id="btnInicio">Inicio</button>
-    <button class="btn primary" id="btnRegistro">Registrarse</button>
+    <button class="btn primary" id="btnInicio">Inicio</button>
   </nav>
 </header>
 
@@ -162,10 +161,6 @@
     <section>
       <h1>¡Gira el bombo y <em>gana</em> a lo grande!</h1>
       <p class="lead">Crea tu sala, comparte el enlace y juega bingo en tiempo real desde tu celular.</p>
-      <div class="cta">
-        <button class="btn primary" id="btnCrearHero">Crear sala</button>
-        <button class="btn ghost" id="btnUnirteHero">Unirme a una sala</button>
-      </div>
     </section>
     <section>
       <div class="card">
@@ -378,8 +373,6 @@ function show(v) {
   if (v === 'Landing') history.replaceState(null, '', '/');
 }
 $('logo').onclick = $('btnInicio').onclick = $('btnEndInicio').onclick = () => show('Landing');
-$('btnCrearHero').onclick = () => { $('salas').scrollIntoView({behavior: 'smooth'}); };
-$('btnUnirteHero').onclick = () => { $('boxUnir').scrollIntoView({behavior: 'smooth'}); $('codigo').focus({preventScroll: true}); };
 
 // ---------- Cartilla decorativa ----------
 (function () {
@@ -665,7 +658,6 @@ function marcarGanadoras(g, nombre) {
 
 // ---------- Registro ----------
 const overlay = $('overlay'), msg = $('msg');
-$('btnRegistro').onclick = () => { overlay.classList.add('open'); msg.textContent = ''; $('nombre').focus(); };
 const cerrar = () => overlay.classList.remove('open');
 $('cerrar').onclick = cerrar;
 overlay.onclick = e => { if (e.target === overlay) cerrar(); };
