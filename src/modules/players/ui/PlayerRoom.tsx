@@ -11,6 +11,7 @@ import PrizeSummary from "@/shared/ui/PrizeSummary";
 import { nextDrawAt } from "@/shared/ui/stamp";
 import { marksKey, playerKey, storage } from "@/shared/ui/storage";
 import { useGameRoom } from "@/shared/ui/useGameRoom";
+import { useStoredToken } from "@/shared/ui/useStored";
 import PlayerCards, { cellKey } from "../../cards/ui/PlayerCards";
 import WinOverlay from "../../games/ui/WinOverlay";
 import type { GameInfo, PlayerState } from "../../games/types";
@@ -27,28 +28,43 @@ type View =
 const MARKING_TIMEOUT_MS = 30_000;
 
 /** Entrada de /p/CODE: decide si el visitante debe unirse, seguir jugando o ya no hay partida. */
-export default function PlayerRoom({ code }: { code: string }) {
+export default function PlayerRoom({ code, initial }: { code: string; initial: GameInfo | null }) {
   const router = useRouter();
-  const [view, setView] = useState<View>({ kind: "loading" });
   const home = useCallback(() => router.push("/"), [router]);
+  // La sala llega ya resuelta desde el servidor; solo se consulta aquí si esa carga falló
+  const [info, setInfo] = useState<GameInfo | null>(initial);
+  const [error, setError] = useState("");
+  const [ended, setEnded] = useState(false);
+  const [lost, setLost] = useState(false);
+  const [joined, setJoined] = useState<string | null>(null);
+  const stored = useStoredToken(playerKey(code));
 
   useEffect(() => {
+    if (initial) return;
     let alive = true;
     api<GameInfo>(`/api/games/${code}`)
-      .then((info) => {
-        if (!alive) return;
-        if (info.status === "FINISHED") {
-          storage.del(playerKey(code));
-          return setView({ kind: "end" });
-        }
-        const saved = storage.get<{ token: string }>(playerKey(code));
-        setView(saved?.token ? { kind: "play", token: saved.token } : { kind: "join" });
-      })
-      .catch((e: Error) => alive && setView({ kind: "error", message: e.message }));
+      .then((i) => alive && setInfo(i))
+      .catch((e: Error) => alive && setError(e.message));
     return () => {
       alive = false;
     };
-  }, [code]);
+  }, [code, initial]);
+
+  const finished = ended || info?.status === "FINISHED";
+  useEffect(() => {
+    if (finished) storage.del(playerKey(code));
+  }, [finished, code]);
+
+  const token = joined ?? (lost ? null : stored);
+  const view: View = error
+    ? { kind: "error", message: error }
+    : finished
+      ? { kind: "end" }
+      : !info || token === undefined
+        ? { kind: "loading" }
+        : token
+          ? { kind: "play", token }
+          : { kind: "join" };
 
   switch (view.kind) {
     case "loading":
@@ -68,10 +84,10 @@ export default function PlayerRoom({ code }: { code: string }) {
         <JoinScreen
           code={code}
           onClose={home}
-          onEnd={() => setView({ kind: "end" })}
-          onJoined={(token) => {
-            storage.set(playerKey(code), { token });
-            setView({ kind: "play", token });
+          onEnd={() => setEnded(true)}
+          onJoined={(t) => {
+            storage.set(playerKey(code), { token: t });
+            setJoined(t);
           }}
         />
       );
@@ -86,11 +102,12 @@ export default function PlayerRoom({ code }: { code: string }) {
             try {
               navigator.vibrate?.([200, 100, 200]);
             } catch {}
-            setView({ kind: "end" });
+            setEnded(true);
           }}
           onLost={() => {
             storage.del(playerKey(code));
-            setView({ kind: "join" });
+            setJoined(null);
+            setLost(true);
           }}
         />
       );

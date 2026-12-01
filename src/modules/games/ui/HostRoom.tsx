@@ -40,16 +40,17 @@ function Board({ draws }: { draws: number[] }) {
   );
 }
 
-export default function HostRoom({ code }: { code: string }) {
+export default function HostRoom({ code, initial }: { code: string; initial: GameInfo | null }) {
   const router = useRouter();
-  const [game, setGame] = useState<Stamped<GameInfo> | null>(null);
+  const [game, setGame] = useState<Stamped<GameInfo> | null>(() => (initial ? stampGame(initial) : null));
   const [baseUrl, setBaseUrl] = useState("");
   const [msg, setMsg] = useState("");
   const [autoOn, setAutoOn] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
   const [showWin, setShowWin] = useState(false);
   const [copied, setCopied] = useState(false);
-  const celebratedRound = useRef(0);
+  // Si ya había ganador al abrir la sala no se vuelve a mostrar la pantalla de victoria
+  const celebratedRound = useRef(initial?.winners.length ? initial.round : 0);
 
   // Token del anfitrión guardado al crear la sala; sin él no se puede dirigir la partida
   const token = useStoredToken(hostKey(code));
@@ -71,19 +72,20 @@ export default function HostRoom({ code }: { code: string }) {
     api<GameInfo>(`/api/games/${code}`).then(apply).catch(() => {});
   }, [code, apply]);
 
-  // Carga inicial: si ya había ganador no se vuelve a mostrar la pantalla de victoria
+  // Carga inicial: la sala ya viene del servidor; solo se pide aquí si esa carga falló
   useEffect(() => {
     if (!token) return;
     api<{ publicUrl: string }>("/api/config")
       .then((c) => setBaseUrl(c.publicUrl || location.origin))
       .catch(() => setBaseUrl(location.origin));
+    if (initial) return;
     api<GameInfo>(`/api/games/${code}`)
       .then((info) => {
         if (info.winners.length) celebratedRound.current = info.round;
         apply(info);
       })
       .catch((e: Error) => setMsg(e.message));
-  }, [token, code, apply]);
+  }, [token, code, apply, initial]);
 
   useGameRoom({ code, hostToken: token ?? undefined, onUpdate: apply, onPoll: refresh });
 
