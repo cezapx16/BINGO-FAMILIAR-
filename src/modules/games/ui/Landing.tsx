@@ -104,53 +104,52 @@ export default function Landing() {
             ¡Gira el bombo y <em>gana</em> a lo grande!
           </h1>
           <p className="lead">Crea tu sala, comparte el enlace y juega bingo en tiempo real desde tu celular.</p>
+        <section className="rooms">
+          <div className="panelbox">
+            <h2>Crear sala (anfitrión)</h2>
+            <p>Tú sacas las bolas y compartes el enlace con los jugadores.</p>
+            <div className="row">
+              <select className="fld" value={mode} onChange={(e) => setMode(e.target.value as WinPattern)}>
+                {MODE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <button className="btn primary" disabled={creating} onClick={createRoom}>
+                Crear sala
+              </button>
+            </div>
+            <div className="msg err">{createError}</div>
+          </div>
+          <div className="panelbox">
+            <h2>Unirme a una sala</h2>
+            <p>Escribe el código o abre el enlace que te compartieron.</p>
+            <form className="row" onSubmit={joinRoom}>
+              <input
+                className="fld"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setJoinError("");
+                }}
+                placeholder="CÓDIGO (EJ. K7M2PX)"
+                maxLength={6}
+                autoComplete="off"
+                style={{ textTransform: "uppercase" }}
+              />
+              <button className="btn primary" type="submit">
+                Entrar
+              </button>
+            </form>
+            <div className="msg err">{joinError}</div>
+          </div>
+        </section>
         </section>
         <section>
           <DemoCard />
         </section>
       </main>
-
-      <section className="rooms">
-        <div className="panelbox">
-          <h2>Crear sala (anfitrión)</h2>
-          <p>Tú sacas las bolas y compartes el enlace con los jugadores.</p>
-          <div className="row">
-            <select className="fld" value={mode} onChange={(e) => setMode(e.target.value as WinPattern)}>
-              {MODE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <button className="btn primary" disabled={creating} onClick={createRoom}>
-              Crear sala
-            </button>
-          </div>
-          <div className="msg err">{createError}</div>
-        </div>
-        <div className="panelbox">
-          <h2>Unirme a una sala</h2>
-          <p>Escribe el código o abre el enlace que te compartieron.</p>
-          <form className="row" onSubmit={joinRoom}>
-            <input
-              className="fld"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                setJoinError("");
-              }}
-              placeholder="CÓDIGO (EJ. K7M2PX)"
-              maxLength={6}
-              autoComplete="off"
-              style={{ textTransform: "uppercase" }}
-            />
-            <button className="btn primary" type="submit">
-              Entrar
-            </button>
-          </form>
-          <div className="msg err">{joinError}</div>
-        </div>
-      </section>
 
       <section className="steps">
         <h2>Cómo funciona</h2>
