@@ -13,6 +13,7 @@ import { useGameRoom } from "@/shared/ui/useGameRoom";
 import { useStoredToken } from "@/shared/ui/useStored";
 import type { WinPattern } from "../../draws/patterns";
 import type { GameInfo } from "../types";
+import LoadingView from "@/shared/ui/Spinner";
 import WinOverlay from "./WinOverlay";
 
 const AUTO_INTERVAL_MS = 5000;
@@ -172,7 +173,10 @@ export default function HostRoom({ code, initial }: { code: string; initial: Gam
     setTimeout(() => setCopied(false), 1500);
   }
 
-  if (!token || !game) return <div className="view"><div className="panelbox"><p>{msg || "Cargando sala…"}</p></div></div>;
+  if (!token || !game) {
+    if (!msg) return <LoadingView text="Cargando sala…" />;
+    return <div className="view"><div className="panelbox"><p>{msg}</p></div></div>;
+  }
 
   const url = `${baseUrl}/p/${code}`;
   const draws = game.draws;

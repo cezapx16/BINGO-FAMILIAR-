@@ -16,6 +16,7 @@ import PlayerCards, { cellKey } from "../../cards/ui/PlayerCards";
 import WinOverlay from "../../games/ui/WinOverlay";
 import type { GameInfo, PlayerState } from "../../games/types";
 import Shop from "../../purchases/ui/Shop";
+import LoadingView from "@/shared/ui/Spinner";
 import JoinForm from "./JoinForm";
 
 type View =
@@ -68,7 +69,7 @@ export default function PlayerRoom({ code, initial }: { code: string; initial: G
 
   switch (view.kind) {
     case "loading":
-      return <Notice text="Cargando sala…" />;
+      return <LoadingView text="Cargando sala…" />;
     case "error":
       return <Notice title="Sala no disponible" text={view.message} action={{ label: "Ir al inicio", onClick: home }} />;
     case "end":
@@ -259,7 +260,7 @@ function PlaySession({
     apply(await api<PlayerState>(`/api/games/${code}/buy`, { token, indices, price }));
   }
 
-  if (!session || !game || !player) return <Notice text="Cargando tu partida…" />;
+  if (!session || !game || !player) return <LoadingView text="Cargando tu partida…" />;
 
   const purchase = player.purchase;
   const last = drawn[drawn.length - 1] ?? 0;

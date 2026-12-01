@@ -138,3 +138,10 @@
     .controls .btn.big{flex-basis:100%}
     .controls select{flex:1 1 100%}
   }
+  /* estados de carga */
+  .loading{display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0}
+  .loading p{margin:0}
+  .spinner{width:44px;height:44px;border-radius:50%;border:5px solid rgba(196,181,253,.3);border-top-color:var(--gold);animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .btn.busy::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:10px;vertical-align:-.1em;border-radius:50%;
+    border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}

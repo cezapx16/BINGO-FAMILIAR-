@@ -116,8 +116,8 @@ export default function Landing() {
                   </option>
                 ))}
               </select>
-              <button className="btn primary" disabled={creating} onClick={createRoom}>
-                Crear sala
+              <button className={`btn primary${creating ? " busy" : ""}`} disabled={creating} onClick={createRoom}>
+                {creating ? "Creando sala" : "Crear sala"}
               </button>
             </div>
             <div className="msg err">{createError}</div>
