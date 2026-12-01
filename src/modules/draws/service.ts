@@ -20,6 +20,10 @@ export async function drawNext(code: string, hostToken: unknown, intervalMs: unk
     if (game.status === "FINISHED") throw conflict("La partida ya finalizó. Inicia una nueva ronda.");
     if (game.status === "WON") throw conflict("Ya hay ganador. Inicia una nueva ronda.");
 
+    // Dentro del bloqueo de la sala: el conteo es exacto y nadie puede entrar a mitad de la validación
+    if ((await tx.player.count({ where: { gameId: game.id } })) < 1)
+      throw conflict("Necesitas al menos 1 jugador en la sala para iniciar la partida.");
+
     const previous = await tx.draw.findMany({
       where: { gameId: game.id, round: game.round },
       select: { number: true },

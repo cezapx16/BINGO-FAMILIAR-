@@ -275,7 +275,7 @@ function PlaySession({
         </h2>
         <BigBall last={last} />
         <Countdown nextDrawAt={session.nextDrawAt} idleText="⏳ Esperando la próxima bola…" />
-        <div>{`Ronda ${game.round} · ${drawn.length}/75 bolas · Gana: ${modeText(game.mode)}`}</div>
+        <div>{`Ronda ${game.round} · ${drawn.length}/75 bolas · ${game.players} jugador(es) · Gana: ${modeText(game.mode)}`}</div>
         <Chips draws={drawn} />
         {hasWinners && (
           <div className="win">

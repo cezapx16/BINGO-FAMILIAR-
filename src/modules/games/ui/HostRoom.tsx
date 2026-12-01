@@ -183,7 +183,8 @@ export default function HostRoom({ code, initial }: { code: string; initial: Gam
   const last = draws[draws.length - 1] ?? 0;
   const hasWinner = game.winners.length > 0;
   const finished = game.status === "FINISHED";
-  const cannotDraw = hasWinner || finished || draws.length >= 75;
+  const noPlayers = game.players < 1;
+  const cannotDraw = hasWinner || finished || draws.length >= 75 || noPlayers;
 
   return (
     <div className="view">
@@ -221,6 +222,18 @@ export default function HostRoom({ code, initial }: { code: string; initial: Gam
       </div>
 
       <div className="panelbox">
+        <div
+          className="hpremio"
+          aria-live="polite"
+          style={{ fontWeight: 700, marginBottom: 10, textAlign: "center" }}
+        >
+          👥 {game.players} {game.players === 1 ? "jugador ingresado" : "jugadores ingresados"}
+          {noPlayers && !finished && (
+            <small style={{ display: "block", fontWeight: 400 }}>
+              Se necesita al menos 1 jugador para iniciar la partida. Comparte el enlace.
+            </small>
+          )}
+        </div>
         <div className="hpremio">
           {game.buyers ? (
             <>
