@@ -48,6 +48,7 @@ export default function WinOverlay({ kind, game, onClose }: { kind: WinKind; gam
         <div className="g2">{title}</div>
         <div className="g3">{prize}</div>
         <div className="g4">{sub}</div>
+        {!host && game.prize > 0 && <div className="g3">Premio total: {game.prize} 🪙</div>}
         <button className="btn" onClick={onClose}>
           Ir al inicio
         </button>
